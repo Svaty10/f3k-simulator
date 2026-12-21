@@ -1,0 +1,17 @@
+services:
+  f3k-simulator:
+    build: .
+    image: f3k-simulator
+    container_name: f3k-simulator
+    ports:
+      - "8085:8080"   # vlevo je port na Synology, klidně změň
+    restart: unless-stopped
+    # Hra je jen jeden statický soubor, kontejner nic dalšího nepotřebuje
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m

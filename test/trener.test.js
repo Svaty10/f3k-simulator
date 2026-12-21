@@ -1,0 +1,30 @@
+const test = require('node:test'), assert = require('node:assert');
+require('../js/trener.js'); const { Trener, judge } = globalThis.TRENER;
+const ok = { h: 40, vy: -.3, speed: 5.5, stallSpeed: 4, stalled: false, pitch: 0, dist: 30, closing: 0, ground: 5, wind: 3, bank: 0, thermal: null, mass: .24, lift: 0 };
+const on = (o) => Object.entries(judge({ ...ok, ...o })).filter((e) => e[1]).map((e) => e[0]);
+test('klidný let nekomentuje', () => assert.deepEqual(on({}).filter(Boolean), []));
+test('kritéria', () => {
+  assert.deepEqual(on({ stalled: true }), ['hrne']);
+  assert.deepEqual(on({ dist: 150, closing: -4 }), ['dal']);
+  assert.deepEqual(on({ dist: 150, closing: 4 }), ['neotacej']);
+  assert.deepEqual(on({ dist: 150, closing: 4, h: 6 }), []);
+  assert.deepEqual(on({ dist: 60, closing: -4, thermal: { dist: 120, R: 25, side: 1, power: 2, ahead: .95 } }), ['tam']);
+  assert.deepEqual(on({ mass: .38, vy: -.5 }), ['nadojeny']);
+  assert.deepEqual(on({ vy: -.45 }), ['krava']);
+  assert.deepEqual(on({ mass: .21, vy: -.45 }), []);
+  assert.deepEqual(on({ mass: .3, wind: 8, vy: -.4 }), []);
+  assert.deepEqual(on({ vy: -1 }), ['neleti']);
+  assert.deepEqual(on({ vy: -1, brake: true }), []);
+  const th = { dist: 30, R: 25, side: -1, power: 2 };
+  assert.deepEqual(on({ thermal: th }), ['levou']);
+  assert.deepEqual(on({ thermal: { ...th, side: 1 } }), ['pravou']);
+  assert.deepEqual(on({ thermal: th, bank: .5 }), ['obracene']);
+  assert.deepEqual(on({ thermal: th, bank: -.5 }), []);
+  assert.deepEqual(on({ thermal: th, bank: .5, turned: 7 }), ['posun']);
+  assert.deepEqual(on({ h: 5, vy: -6 }), ['padas']);
+});
+test('trenér nikdy neposílá zpátky', () => { for (const l of globalThis.TRENER.allLines()) assert.ok(!/vrať|domů|zpátky/i.test(l), l); });
+test('neopakuje se každou chvíli', () => {
+  const p = new Trener(); let n = 0; for (let i = 0; i < 600; i++) if (p.update(.1, { ...ok, stalled: true })) n++;
+  assert.ok(n >= 5 && n <= 9, String(n));
+});
