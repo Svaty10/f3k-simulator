@@ -1,0 +1,41 @@
+name: Balíček
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"   # každé pondělí znovu, kvůli bezpečnostním opravám nginx
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency: balicek
+jobs:
+  balicek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: ghcr.io/svaty10/f3k-simulator
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testy a sestavení hry
+        run: |
+          node --test test/*.test.js
+          node tools/build.js
+      - name: Zkouška kontejneru se stejným nastavením jako na Synology
+        run: |
+          docker build --pull -t "$IMAGE:latest" .
+          docker compose up -d --pull never
+          for i in $(seq 20); do curl -fs -o /tmp/hra.html http://localhost:8085/ && break; sleep 1; done
+          cmp /tmp/hra.html dist/index.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8085/)" = 403
+          docker compose logs
+          docker compose down
+      - name: Zveřejnění balíčku
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker buildx create --use
+          docker buildx build --pull --push --platform linux/amd64,linux/arm64 \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            -t "$IMAGE:latest" .

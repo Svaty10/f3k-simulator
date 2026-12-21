@@ -1,7 +1,7 @@
+name: f3k-simulator
 services:
   f3k-simulator:
-    build: .
-    image: f3k-simulator
+    image: ghcr.io/svaty10/f3k-simulator:latest
     container_name: f3k-simulator
     ports:
       - "8085:8080"   # vlevo je port na Synology, klidně změň

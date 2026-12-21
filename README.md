@@ -6,11 +6,25 @@ F3K simulátor na RC letišti Běchovice. Volné lítání s Maatem 4, ty háže
 
 - **Na počítači:** otevři `dist/index.html` dvojklikem. Nic dalšího nepotřebuje, ani internet.
 - **Na Synology (Container Manager):**
-  1. Ve File Station vytvoř složku, třeba `docker/f3k-simulator`, a nahraj do ní `Dockerfile`, `docker-compose.yml`, `nginx.conf`, `.dockerignore` a složku `dist`.
-  2. Container Manager > Projekt > Vytvořit, vyber tu složku a použij nalezený `docker-compose.yml`.
+  1. Ve File Station vytvoř složku `docker/f3k-simulator` a nahraj do ní jen `docker-compose.yml`.
+  2. Container Manager > Projekt > Vytvořit, název `f3k-simulator`, vyber tu složku a použij nalezený `docker-compose.yml`. Hotový balíček se stáhne sám.
   3. Hra běží na `http://IP-SYNOLOGY:8085`. Port změníš v `docker-compose.yml`.
 
   Vysílačka a gamepad fungují v prohlížeči jen přes HTTPS nebo z `localhost`. Pro ně nastav na Synology reverzní proxy: Ovládací panel > Přihlašovací portál > Pokročilé > Reverzní proxy, zdroj HTTPS, cíl `http://localhost:8085`.
+
+## Automatické aktualizace
+
+Po každé změně v tomhle repozitáři GitHub hru otestuje a vydá nový balíček. Synology si ho stáhne naplánovanou úlohou:
+
+1. Ovládací panel > Plánovač úloh > Vytvořit > Naplánovaná úloha > Uživatelem definovaný skript.
+2. Uživatel `root`, plán třeba každý den ve 4:00.
+3. Skript (když máš složku jinde než na `volume1`, uprav cestu):
+
+```sh
+cd /volume1/docker/f3k-simulator && /usr/local/bin/docker compose pull -q && /usr/local/bin/docker compose up -d
+```
+
+Když nic nového není, hra běží dál bez restartu.
 
 ## Ven na internet přes Cloudflare Tunnel
 
@@ -19,7 +33,7 @@ Tunel navazuje spojení sám zevnitř, takže na routeru neotvírej žádný por
 1. V Cloudflare Zero Trust vytvoř tunel a spusť jeho kontejner `cloudflared` na Synology.
 2. V tunelu přidej jednu veřejnou adresu, třeba `f3k.tvoje-domena.cz`, s cílem `http://IP-SYNOLOGY:8085`.
 3. Nepřidávej adresu pro DSM (port 5000 a 5001) ani pro jiné služby a nezapínej privátní sítě (CIDR).
-4. Token tunelu nikam neveřejni a občas aktualizuj `cloudflared` i tenhle kontejner.
+4. Token tunelu nikam neveřejni a občas aktualizuj i `cloudflared`.
 
 Cloudflare rovnou dodá HTTPS, takže půjde i vysílačka a gamepad.
 
