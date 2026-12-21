@@ -34,7 +34,8 @@
 
   // ---------- Stav ----------
   const saved = store.get('cfg', {}); if (!saved.camFov) for (const k of ['camUp', 'camDist', 'acro']) delete saved[k]; // starší uložené nastavení kamery a řízení
-  const cfg = Object.assign({ mass: 240, wind: 3, random: false, th: 1, see: false, sound: true, camUp: 2, camDist: 5.2, camFov: 40, acro: false }, saved);
+  if (saved.camV !== 2) delete saved.camUp; // výchozí úhel kamery se změnil na 0°
+  const cfg = Object.assign({ mass: 240, wind: 3, random: false, th: 1, see: false, sound: true, camUp: 0, camDist: 5.2, camFov: 40, acro: false }, saved, { camV: 2 });
   const best = Object.assign({ time: 0, launch: 0, high: 0, catches: 0 }, store.get('best', {}));
   const HOME = V(0, 0, 0), COACH = V(), STEPS = [0.42, 0.78, 1.1], LEN = [0.85, 1.15, 1.4], RUN = STEPS[2], SPIN = 1.75, LATE = 0.42; // tři kroky, na třetím otočka na noze a hod
   let air = new Air({ wind: 3, from: 0.5 }), g = new Glider(0.24), tr = new TRENER.Trener(), fig = new TRENER.Figures(), figs = { premet: 0, vykrut: 0 };
