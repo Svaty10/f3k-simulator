@@ -58,3 +58,9 @@ Rozlišení a komprese snímku, počet stromů a trsů trávy, tvar valů, drobn
 - Výchozí let je bez varia, výšky a mapky a z pohledu pilota. Vario je volitelný trénink (klávesa H). Termiku prozradí křídlo, ocas, káně, vítr a trenér.
 - Vysílačka (`js/vysilacka.js`): průvodce nastaví kniply, páku brzd, třípolohový přepínač klapek a spínač hodu. Funguje rozsah -100 až 100 % i 0 až 100 %.
 - Trenér má 160 hlášek namluvených hlasem Supertonic 3 (M2), systémový hlas je záloha. Hlásí celé minuty a osobní rekord.
+
+## Doplněk: širší krajina a pauza
+
+- Skutečná krajina 6,1 × 6,1 km: ortofoto 1,5 m na bod, výškopis 16 m, 4 967 domů a vodní plochy ze ZABAGED, 19 tisíc stromů z modelu povrchu. Zrcadlí se a zvedá až za okrajem.
+- Menu je panel vlevo, stejný panel slouží jako pauza. Změny platí za letu hned, vítr se dotáhne plynule, grafika se přepne až v hlavním menu.
+- Trenér jde vypnout. Za letu stojí šikmo za pilotem a v pohledu pilota se do záběru nekreslí.

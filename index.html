@@ -13,46 +13,45 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--white);outline-offset:3px}
 [hidden]{display:none!important}
-/* Menu je křídlo Maatu: oranžový střed s nastavením, bílé konce s karbonem, tlačítko je trup */
-#front{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:space-between;padding:30px 26px 12px;pointer-events:none}
-#front>*{pointer-events:auto}
-#head{color:var(--white);text-shadow:0 2px 18px rgba(0,30,60,.45),0 1px 2px rgba(0,20,40,.5);max-width:540px;margin-left:14px;pointer-events:none}
-h1{font-size:clamp(58px,8.6vw,124px);line-height:.8;font-weight:700;font-stretch:75%;font-style:italic;letter-spacing:-.03em}
-.lead{font-size:18px;max-width:34ch;margin-top:18px}
-#menu{position:relative}
-#wing{position:relative;overflow:hidden;border-radius:130px 130px 70px 70px/110px 110px 46px 46px;background:linear-gradient(90deg,#fff 0,#fff 8%,#ff9468 15%,var(--red) 20%,var(--red) 80%,#ff9468 85%,#fff 92%,#fff 100%);padding:52px 0 26px;box-shadow:0 18px 34px -10px rgba(10,25,10,.55)}
-#wing svg.tip{position:absolute;top:0;left:0;width:240px;height:100%;fill:var(--carbon)}
-#wing #tipr{left:auto;right:0;transform:scaleX(-1)}
-#sets{position:relative;margin:0 clamp(150px,15vw,250px);display:grid;grid-template-columns:1.08fr 1.12fr auto auto;gap:0 clamp(20px,2.4vw,42px)}
+/* Menu i pauza: panel vlevo, vpravo zůstává vidět letiště */
+#front{position:fixed;inset:0 auto 0 0;width:460px;z-index:4;display:flex;flex-direction:column;background:var(--white);box-shadow:0 0 50px rgba(8,22,30,.45)}
+#head{flex:none;background:var(--red);padding:24px 30px 20px}
+h1{color:var(--white);font-size:70px;line-height:.84;font-weight:700;font-stretch:75%;font-style:italic;letter-spacing:-.03em}
+.lead{font-size:17px;line-height:1.35;margin-top:14px}
+#sets{flex:1 1 auto;overflow-y:auto;min-height:0;padding:20px 30px;display:flex;flex-direction:column;justify-content:space-between;gap:16px}
+.chks{display:grid;grid-template-columns:auto auto;justify-content:start;gap:10px 28px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#acts{flex:none;padding:16px 30px 20px;border-top:1px solid #dcdad4;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#acts button{border:2px solid var(--carbon);background:var(--white);padding:10px 8px;font-size:16px;font-weight:700;line-height:1.15}
+#acts button:hover{background:var(--carbon);color:var(--white)}
+#acts #go{grid-column:1/-1;border-color:var(--red);background:var(--red);font-size:29px;line-height:1;padding:17px 10px}
+#acts #go:hover{background:var(--carbon);border-color:var(--carbon);color:var(--white)}
+#rec{grid-column:1/-1;font-size:15px;font-weight:700;line-height:1.3;margin-top:4px}
+#front :focus-visible{outline-color:var(--carbon)}
 fieldset{border:0;padding:0;min-width:0}
 legend,.lab{font-weight:700;font-size:18px;padding:0}
 .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 #windn{font-size:14px;white-space:nowrap}
 .val{font-size:25px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.note{font-size:14.5px;line-height:1.3;min-height:2.6em}
-#scale{display:block;width:100%;height:62px}
+.note{font-size:14.5px;line-height:1.3;min-height:1.3em}
+#scale{display:block;width:100%;height:58px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:none;cursor:pointer;display:block}
 input[type=range]::-webkit-slider-runnable-track{height:6px;background:var(--carbon)}
 input[type=range]::-moz-range-track{height:6px;background:var(--carbon)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:28px;margin-top:-11px;background:var(--white);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
-input[type=range]::-moz-range-thumb{border:0;border-radius:0;width:30px;height:28px;background:var(--white);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:28px;height:28px;margin-top:-11px;background:var(--red);border:3px solid var(--carbon);border-radius:50%}
+input[type=range]::-moz-range-thumb{box-sizing:border-box;width:28px;height:28px;background:var(--red);border:3px solid var(--carbon);border-radius:50%}
 .seg{display:flex;gap:3px;margin-top:6px}
 .seg label{flex:1 1 auto;position:relative;cursor:pointer}
 .seg input{position:absolute;opacity:0;inset:0}
-.seg span{display:block;text-align:center;padding:7px 8px;background:rgba(255,255,255,.26);color:var(--carbon);font-size:15.5px;white-space:nowrap}
-.seg label:hover span{background:rgba(255,255,255,.42)}
+.seg span{display:block;text-align:center;padding:7px 8px;background:#e9e7e1;color:var(--carbon);font-size:15.5px;white-space:nowrap}
+.seg label:hover span{background:#d8d5cc}
 .seg input:checked+span{background:var(--carbon);color:var(--white)}
-.seg input:focus-visible+span{outline:3px solid var(--white);outline-offset:2px}
+.seg input:focus-visible+span{outline:3px solid var(--red);outline-offset:2px}
 fieldset+.sub,.sub{margin-top:14px}
-.chk{max-width:235px;display:flex;gap:10px;align-items:center;cursor:pointer;margin-top:14px;font-size:15.5px;line-height:1.2}
+.chk{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:15.5px;line-height:1.2}
 .chk input{width:20px;height:20px;flex:none;accent-color:var(--carbon)}
-#go{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);z-index:2;border:0;background:var(--carbon);color:var(--white);font-size:30px;line-height:1;font-weight:700;padding:20px 58px;white-space:nowrap;clip-path:polygon(26px 0,calc(100% - 26px) 0,100% 50%,calc(100% - 26px) 100%,26px 100%,0 50%)}
-#go:hover{background:#000;color:var(--yellow)}
-#go:focus-visible{outline:0;background:var(--white);color:var(--carbon)}
-#foot{display:flex;flex-wrap:wrap;gap:4px 26px;align-items:baseline;margin:12px 14px 0;color:var(--white);text-shadow:0 1px 3px rgba(0,15,10,.9);font-size:15.5px}
-#osm{margin-left:auto;font-size:12.5px}
+#osm{position:fixed;right:14px;bottom:8px;z-index:4;max-width:calc(100vw - 500px);text-align:right;color:var(--white);text-shadow:0 1px 3px rgba(0,15,10,.9);font-size:12.5px}
 #osm a{color:inherit}
-.link{background:none;border:0;padding:0;text-shadow:inherit;text-decoration:underline;text-underline-offset:3px;text-align:left}
 /* Let */
 #hud{position:fixed;inset:0;pointer-events:none;color:var(--white);text-shadow:0 1px 3px rgba(0,20,40,.75);z-index:3}
 #clock{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:118px auto 118px;align-items:center;background:rgba(23,24,27,.86);text-shadow:none;clip-path:polygon(24px 0,calc(100% - 24px) 0,100% 50%,calc(100% - 24px) 100%,24px 100%,0 50%);padding:8px 26px;text-align:center;font-size:14.5px;line-height:1.1}
@@ -60,6 +59,10 @@ fieldset+.sub,.sub{margin-top:14px}
 #time{font-size:54px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--white);background:var(--red);margin:-8px 0;padding:8px 30px;min-width:176px;clip-path:polygon(20px 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,20px 100%,0 50%);color:var(--carbon)}
 #hud.real #clock{display:block;padding:0;background:none;clip-path:none}#hud.real #clock span,#hud.real #windbox,#hud.real #gauge{display:none}#hud.real #time{margin:0}
 #hud.real #clock[hidden]{display:none}
+#pause{position:absolute;left:20px;top:16px;pointer-events:auto;border:0;background:rgba(23,24,27,.86);color:var(--white);padding:9px 16px;font-weight:700}
+#pause:hover{background:var(--red);color:var(--carbon)}
+.paused #osm{display:none}
+.paused #pause,.paused #coach,.paused #hint{visibility:hidden}
 #windbox{position:absolute;right:20px;top:14px;text-align:center;font-weight:700;font-size:17px}
 #map{width:190px;height:190px;display:block}
 #dials{position:absolute;right:20px;bottom:20px;display:flex;flex-direction:column;align-items:center}
@@ -98,48 +101,52 @@ dialog button{border:0;background:var(--carbon);color:var(--white);padding:9px 2
 dialog :focus-visible{outline-color:var(--red)}
 #calbar{height:10px;background:#ddd;margin:0 0 16px;position:relative}
 #calname{font-size:15px;color:#555}#calt{font-size:20px;min-height:2.8em}#calview{display:block;width:100%;height:auto;margin-bottom:14px}#calbar i{position:absolute;left:0;top:0;bottom:0;background:var(--red)}
-@media(max-width:1180px){#sets{margin:0 clamp(130px,13vw,160px);gap:0 18px}.seg span{padding:7px 5px;font-size:14.5px}#coach p{font-size:18px;padding:9px 12px}#coach svg{width:80px;height:80px}#gauge{width:176px;height:176px}#map{width:150px;height:150px}#throw{width:340px;margin-left:-170px}}
-@media(max-width:1000px){#front{padding:20px 0 0}#head{margin:0 20px}#wing{border-radius:0;background:var(--red);padding:44px 20px 18px;overflow-y:auto;max-height:64vh}#wing svg.tip{display:none}#sets{margin:0;grid-template-columns:1fr 1fr;gap:20px 26px}#foot{background:var(--carbon);margin:0;padding:10px 20px}#osm{margin-left:0}}
+@media(max-width:1180px){#front{width:400px}#osm{max-width:calc(100vw - 440px)}#head,#sets,#acts{padding-left:22px;padding-right:22px}.seg span{padding:7px 5px;font-size:14.5px}#coach p{font-size:18px;padding:9px 12px}#coach svg{width:80px;height:80px}#gauge{width:176px;height:176px}#map{width:150px;height:150px}#throw{width:340px;margin-left:-170px}}
+@media(max-width:1000px){#front{inset:auto 0 0 0;width:auto;max-height:68vh}#head{padding-top:14px;padding-bottom:12px}h1{font-size:40px}h1 br{display:none}.lead{margin-top:6px;font-size:15px}#scale{display:none}#osm{position:static;max-width:none;grid-column:1/-1;text-align:left;color:inherit;text-shadow:none;font-size:12px}}
 @media(max-width:760px){#clock{grid-template-columns:74px auto 74px;padding:8px 18px;font-size:12.5px}#clock b{font-size:18px}#time{font-size:34px;min-width:104px;padding:8px 18px}#windbox{top:86px;right:8px}#map{width:112px;height:112px}#windbox{font-size:14px}#dials{right:8px;bottom:12px}#gauge{width:142px;height:142px}#flaps{font-size:12.5px}#flaps span{padding:6px 10px}#coach{max-width:78vw;bottom:268px;left:10px}#throw{width:86vw;margin-left:-43vw;bottom:216px}}
-@media(max-width:560px){#sets{grid-template-columns:1fr}#go{font-size:24px;padding:16px 40px}.lead{display:none}#hud:has(#res:not([hidden])) #windbox{visibility:hidden}}
-@media(max-height:700px) and (min-width:1001px){#front{padding-top:16px}#scale{display:none}#wing{padding:44px 0 18px}h1{font-size:72px}.lead{margin-top:10px}}
+@media(max-width:560px){.lead{display:none}#hud:has(#res:not([hidden])) #windbox{visibility:hidden}#pause{left:8px;top:92px}}
+@media(max-height:1040px){#scale{display:none}}
+@media(max-height:800px) and (min-width:1001px){#head{padding-top:16px;padding-bottom:14px}h1{font-size:54px}h1 br{display:none}.lead{margin-top:8px;font-size:15.5px}.sub{margin-top:6px}.seg{margin-top:3px}#sets{padding-top:14px;padding-bottom:10px;gap:9px}#acts{padding-top:12px;padding-bottom:14px}#acts #go{padding:13px 10px;font-size:26px}}
 @media(prefers-reduced-motion:reduce){#coach.shout svg{animation:none}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="front">
-  <header id="head"><h1>F3K<br>simulátor</h1><p class="lead">Volné lítání s Maatem 4 na RC letišti Běchovice. Ty hážeš a kroužíš, trenér ti říká, co děláš blbě.</p></header>
-  <main id="menu">
-    <button id="go">Jdeme házet</button>
-    <div id="wing"><svg id="tipl" class="tip" aria-hidden="true"></svg><svg id="tipr" class="tip" aria-hidden="true"></svg>
-    <div id="sets">
-      <fieldset>
-        <div class="row"><label class="lab" for="mass">Hmotnost</label><output class="val" id="massv"></output></div>
-        <svg id="scale" viewBox="0 0 400 112" aria-hidden="true"></svg>
-        <input type="range" id="mass" min="210" max="380" step="5" value="240">
-        <p class="note" id="massn"></p>
-      </fieldset>
-      <fieldset>
-        <legend>Vítr</legend>
-        <div class="seg"><label><input type="radio" name="wm" value="set" checked><span>Nastavím</span></label><label><input type="radio" name="wm" value="rnd"><span>Náhodný</span></label></div>
-        <div id="windset" class="sub"><div class="row"><label for="wind" id="windn"></label><output class="val" id="windv"></output></div><input type="range" id="wind" min="0" max="8" step="0.5" value="3"></div>
-      </fieldset>
-      <fieldset>
-        <legend>Termika</legend>
-        <div class="seg"><label><input type="radio" name="th" value="0.65"><span>Bída</span></label><label><input type="radio" name="th" value="1" checked><span>Normální</span></label><label><input type="radio" name="th" value="1.5"><span>Trhá křídla</span></label></div>
-        <label class="chk"><input type="checkbox" id="see">Ukázat stoupáky</label>
-        <label class="chk"><input type="checkbox" id="vario">Vario, výška a mapka</label>
-      </fieldset>
-      <div>
-        <fieldset><legend>Řízení</legend><div class="seg"><label><input type="radio" name="ctl" value="soft" checked><span>Jemné</span></label><label><input type="radio" name="ctl" value="acro"><span>Akro</span></label></div></fieldset>
-        <fieldset class="sub"><legend>Grafika</legend><div class="seg"><label><input type="radio" name="hq" value="1" checked><span>Hezká</span></label><label><input type="radio" name="hq" value="0"><span>Úsporná</span></label></div></fieldset>
-      </div>
-    </div></div>
-    <div id="foot"><button class="link" id="help">Ovládání (za letu N)</button><button class="link" id="cal">Nastavit vysílačku nebo gamepad</button><span id="rec"></span><p id="osm">Hlas trenéra je strojový. Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">přispěvatelé OpenStreetMap</a>, letecký snímek a výškopis © <a href="https://geoportal.cuzk.gov.cz/" target="_blank" rel="noopener">ČÚZK</a>, CC BY 4.0</p></div>
-  </main>
+  <header id="head"><h1 id="title">F3K <br>simulátor</h1><p class="lead" id="lead">Volné lítání s Maatem 4 na RC letišti Běchovice. Ty hážeš a kroužíš, trenér ti říká, co děláš blbě.</p></header>
+  <div id="sets">
+    <fieldset>
+      <div class="row"><label class="lab" for="mass">Hmotnost</label><output class="val" id="massv"></output></div>
+      <svg id="scale" viewBox="0 0 400 112" aria-hidden="true"></svg>
+      <input type="range" id="mass" min="210" max="380" step="5" value="240">
+      <p class="note" id="massn"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Vítr</legend>
+      <div class="seg"><label><input type="radio" name="wm" value="set" checked><span>Nastavím</span></label><label><input type="radio" name="wm" value="rnd"><span>Náhodný</span></label></div>
+      <div id="windset" class="sub"><div class="row"><label for="wind" id="windn"></label><output class="val" id="windv"></output></div><input type="range" id="wind" min="0" max="8" step="0.5" value="3"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Termika</legend>
+      <div class="seg"><label><input type="radio" name="th" value="0.65"><span>Bída</span></label><label><input type="radio" name="th" value="1" checked><span>Normální</span></label><label><input type="radio" name="th" value="1.5"><span>Trhá křídla</span></label></div>
+    </fieldset>
+    <div class="two">
+      <fieldset><legend>Řízení</legend><div class="seg"><label><input type="radio" name="ctl" value="soft" checked><span>Jemné</span></label><label><input type="radio" name="ctl" value="acro"><span>Akro</span></label></div></fieldset>
+      <fieldset><legend>Grafika</legend><div class="seg"><label><input type="radio" name="hq" value="1" checked><span>Hezká</span></label><label><input type="radio" name="hq" value="0"><span>Úsporná</span></label></div></fieldset>
+    </div>
+    <p id="hqn" hidden>Grafika se přepne, až se vrátíš do hlavního menu.</p>
+    <div class="chks">
+      <label class="chk"><input type="checkbox" id="coachon">Trenér</label>
+      <label class="chk"><input type="checkbox" id="see">Ukázat stoupáky</label>
+      <label class="chk"><input type="checkbox" id="vario">Vario, výška a mapka</label>
+      <label class="chk"><input type="checkbox" id="snd">Zvuk</label>
+    </div>
+  </div>
+  <div id="acts"><button id="go">Jdeme házet</button><button id="again" hidden>Letadlo zpět do ruky</button><button id="quit" hidden>Hlavní menu</button><button id="help">Ovládání</button><button id="cal">Nastavit vysílačku</button><p id="rec"></p>
+    <p id="osm">Hlas trenéra je strojový. Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">přispěvatelé OpenStreetMap</a>, letecký snímek, výškopis a budovy © <a href="https://geoportal.cuzk.gov.cz/" target="_blank" rel="noopener">ČÚZK</a>, CC BY 4.0</p></div>
 </div>
 <div id="hud" hidden>
+  <button id="pause">Pauza</button>
   <div id="clock"><span><b id="nl"></b>výška hodu</span><div id="time">0:00</div><span><b id="nd"></b>vzdálenost</span></div>
   <div id="windbox"><canvas id="map" aria-hidden="true"></canvas><span id="wtxt"></span></div>
   <div id="dials"><canvas id="gauge" role="img" aria-label="Stoupání, výška a rychlost"></canvas><div id="flaps"><span>1 Speed</span><span>2 Cesta</span><span>3 Termika</span></div></div>
@@ -157,7 +164,7 @@ dialog :focus-visible{outline-color:var(--red)}
 <tr><td>W / S na zemi</td><td>chůze dopředu a dozadu, Q / E úkroky, se Shiftem běžíš; dojdeš kamkoliv</td></tr><tr><td>Q / E</td><td>směrovka</td></tr>
 <tr><td>Mezerník</td><td>drž: tři kroky rozběhu a otočka, ve žlutém pusť (přesně v bílém středu je to nejvýš); za letu brzdy; po přistání doběhni pro letadlo (nebo si k němu dojdi sám)</td></tr>
 <tr><td>1, 2, 3</td><td>klapky speed, cesta, termika</td></tr>
-<tr><td>C</td><td>kamera: od pilota, za letadlem, z odstupu</td></tr><tr><td>R</td><td>reset: zpátky na letiště s letadlem v ruce</td></tr><tr><td>F / G</td><td>kamera nahoru a dolů</td></tr><tr><td>Myš</td><td>tažením otáčíš kameru kolem letadla dokola, dvojklik ji vrátí; v pohledu pilota se rozhlížíš a po puštění se pohled vrátí k letadlu. Kolečko mění odstup, v pohledu pilota přiblížení</td></tr><tr><td>H</td><td>vario, výška, mapka a stopa letu pro trénink; na soutěži jsou zakázané</td></tr><tr><td>V / B</td><td>užší nebo širší záběr</td></tr><tr><td>T</td><td>ukázat stoupáky</td></tr><tr><td>X</td><td>řízení Jemné nebo Akro: jemné má klidné reakce a náklon do 50°, akro plné výchylky</td></tr><tr><td>M</td><td>zvuk a hlas trenéra</td></tr><tr><td>N</td><td>tyhle vysvětlivky, hra se zastaví</td></tr><tr><td>Esc</td><td>zpět do menu</td></tr></table>
+<tr><td>C</td><td>kamera: od pilota, za letadlem, z odstupu</td></tr><tr><td>R</td><td>reset: zpátky na letiště s letadlem v ruce</td></tr><tr><td>F / G</td><td>kamera nahoru a dolů</td></tr><tr><td>Myš</td><td>tažením otáčíš kameru kolem letadla dokola, dvojklik ji vrátí; v pohledu pilota se rozhlížíš a po puštění se pohled vrátí k letadlu. Kolečko mění odstup, v pohledu pilota přiblížení</td></tr><tr><td>H</td><td>vario, výška, mapka a stopa letu pro trénink; na soutěži jsou zakázané</td></tr><tr><td>V / B</td><td>užší nebo širší záběr</td></tr><tr><td>T</td><td>ukázat stoupáky</td></tr><tr><td>X</td><td>řízení Jemné nebo Akro: jemné má klidné reakce a náklon do 50°, akro plné výchylky</td></tr><tr><td>M</td><td>zvuk a hlas trenéra</td></tr><tr><td>N</td><td>tyhle vysvětlivky, hra se zastaví</td></tr><tr><td>Esc nebo P</td><td>pauza: změníš vítr, hmotnost i ostatní nastavení a letíš dál; na gamepadu tlačítko Start</td></tr></table>
 <p>Stoupák poznáš podle letadla: zvedne se křídlo, které je k němu blíž, a při vlétnutí i ocas. Napoví taky kroužící káně, mrak a větrný rukáv u boudy, který se k němu natáčí. Když letí letadlo nízko kolem tebe, doběhneš a chytíš ho.</p><p>Figury jdou jen v řízení Akro. Přemet: potlač, rozleť se aspoň na 12 m/s a drž přitaženo. Výkrut: naber rychlost a drž křidélka.</p><button data-close>Zavřít</button></dialog>
 <dialog id="dcal"><h2>Vysílačka nebo gamepad</h2><p id="calname"></p><p id="calt" aria-live="polite"></p><canvas id="calview" width="600" height="220" hidden></canvas><div id="calbar"><i></i></div><button id="calok" hidden>Potvrdit</button><button id="calskip" hidden>Přeskočit</button><button data-close>Zavřít</button><button id="calnew" hidden>Nastavit znovu</button><button id="calrev" hidden>Vrátit výchozí</button></dialog>
 <script src="js/three.js"></script>

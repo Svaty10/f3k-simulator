@@ -19,7 +19,7 @@ Výchozí let je jako na soutěži: díváš se očima pilota a máš jen stopky
 ## Vysílačka (Jeti DS-12 a jiné)
 
 1. Na DS-12 otevři Menu > Systém > USB a propoj ji kabelem s počítačem. Ohlásí se jako joystick.
-2. V menu hry klikni na Nastavit vysílačku a pohybuj kniply podle pokynů. Nastavíš i páku brzd, třípolohový přepínač klapek a spínač pro hod, každé z toho jde přeskočit.
+2. V menu hry nebo v pauze (Esc) klikni na Nastavit vysílačku a pohybuj kniply podle pokynů. Nastavíš i páku brzd, třípolohový přepínač klapek a spínač pro hod, každé z toho jde přeskočit.
 3. Házíš tak, že spínač hodu podržíš a ve žlutém poli pustíš.
 
 Když knipl nejde do plné výchylky, přepni na vysílačce v obrazovce USB (F2, další nastavení) režim joysticku mezi 0 až 100 % a -100 až 100 % a nastav ji ve hře znovu.
@@ -64,6 +64,6 @@ Cloudflare rovnou dodá HTTPS, takže půjde i vysílačka a gamepad.
 
 Po každé úpravě spusť `node tools/build.js`, tím se obnoví `dist/index.html`. Testy: `node --test "test/*.test.js"`.
 
-Na slabším počítači přepni v menu Grafiku na Úspornou.
+Na slabším počítači přepni v menu Grafiku na Úspornou. Esc nebo P let pozastaví: vítr, hmotnost, termiku i ostatní nastavení změníš bez nového startu a trenéra tam jde i vypnout.
 
-Mapová data © přispěvatelé OpenStreetMap, licence ODbL. Ortofoto a výškopis © ČÚZK, CC BY 4.0, upraveno. Textury a listí z Poly Haven a ambientCG, CC0. Three.js, licence MIT.
+Mapová data © přispěvatelé OpenStreetMap, licence ODbL. Ortofoto, výškopis, budovy a vodní plochy © ČÚZK, CC BY 4.0, upraveno. Textury a listí z Poly Haven a ambientCG, CC0. Three.js, licence MIT.

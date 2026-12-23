@@ -38,12 +38,12 @@ KRAJINA.load().then(function () {
   // ---------- Stav ----------
   const saved = store.get('cfg', {}); if (!saved.camFov) for (const k of ['camUp', 'camDist', 'acro']) delete saved[k]; // starší uložené nastavení kamery a řízení
   if (saved.camV !== 2) delete saved.camUp; // výchozí úhel kamery se změnil na 0°
-  const cfg = Object.assign({ mass: 240, wind: 3, random: false, th: 1, see: false, sound: true, camUp: 0, camDist: 5.2, camFov: 40, acro: false, hq: true, vario: false, cam: 2 }, saved, { camV: 2 }); cfg.wind = Math.min(cfg.wind, 8);
+  const cfg = Object.assign({ mass: 240, wind: 3, random: false, th: 1, see: false, sound: true, coach: true, camUp: 0, camDist: 5.2, camFov: 40, acro: false, hq: true, vario: false, cam: 2 }, saved, { camV: 2 }); cfg.wind = Math.min(cfg.wind, 8);
   const best = Object.assign({ time: 0, launch: 0, high: 0, catches: 0 }, store.get('best', {}));
   const HOME = V(0, 0, 0), COACH = V(), STEPS = [0.42, 0.78, 1.1], LEN = [0.85, 1.15, 1.4], RUN = STEPS[2], SPIN = 1.75, LATE = 0.42; // tři kroky, na třetím otočka na noze a hod
   let air = new Air({ wind: 3, from: 0.5 }), g = new Glider(0.24), tr = new TRENER.Trener(), fig = new TRENER.Figures(), figs = { premet: 0, vykrut: 0 };
   const gy = (p) => W.h(p.x, p.z), hodH = () => Math.max(0, g.launchHeight - base); let base = 0; // výška terénu; výšky se počítají od místa hodu
-  let state = 'menu', t = 0, st = 0, aim = 0, pos = V(), camMode = cfg.cam, acc = 0, flight = 0, maxH = 0;
+  let state = 'menu', paused = false, last = 0, t = 0, st = 0, aim = 0, pos = V(), camMode = cfg.cam, acc = 0, flight = 0, maxH = 0;
   let bubble = 0, mood = 'idle', moodT = 0, idleSaid = false, lift = 0, varioS = 0, tail = 0, liftS = 0, gustS = 0, turned = 0, headPrev = 0, running = false, runDir = 0;
   let broken = false, afoot = false, armed = false, runDt = 0, runFrom = V(), pushOk = false, walkN = 0, walkA = 0, coachWalk = 0, coachDir = 0;
   let downKind = 'land', fetchFrom = V(), fetchTo = V(), fetchT = 1;
@@ -57,18 +57,19 @@ KRAJINA.load().then(function () {
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyN' && !e.repeat && $('dhelp').open) { $('dhelp').close(); return; }
     if (state === 'menu' || document.querySelector('dialog[open]')) return;
-    if (e.code === 'KeyN') { for (const k in keys) keys[k] = false; tape.pause(); if (synth) synth.pause(); if (au) au.ctx.suspend(); $('dhelp').showModal(); return; }
+    if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { e.preventDefault(); setPause(!paused); return; }
+    if (paused) return;
+    if (e.code === 'KeyN') { freeze(); $('dhelp').showModal(); return; }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.repeat) return; keys[e.code] = true; if (e.code === 'Space') tap = true; // i ťuknutí kratší než snímek
     const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[e.code];
     if (n !== undefined) g.flap = n;
     if (e.code === 'KeyC') nextCam();
-    if (e.code === 'KeyR') { pos = V(); $('res').hidden = true; hush(); idleSaid = true; actPrev = true; toAim(); } // reset: zpátky na letiště s letadlem v ruce
+    if (e.code === 'KeyR') reset();
     if (e.code === 'KeyX') { cfg.acro = !cfg.acro; setMode(); save(); note(cfg.acro ? 'Řízení Akro: plné výchylky, náklon hlídáš ty' : 'Řízení Jemné: klidné reakce, náklon do 50°'); }
     if (e.code === 'KeyT') { cfg.see = !cfg.see; $('see').checked = cfg.see; save(); }
     if (e.code === 'KeyH') { cfg.vario = !cfg.vario; $('vario').checked = cfg.vario; save(); note(cfg.vario ? 'Trénink: vario, výška a mapka zapnuté' : 'Jako na soutěži: jen stopky'); }
-    if (e.code === 'KeyM') { cfg.sound = !cfg.sound; save(); if (!cfg.sound) hush(); }
-    if (e.code === 'Escape') toMenu();
+    if (e.code === 'KeyM') { cfg.sound = $('snd').checked = !cfg.sound; save(); if (!cfg.sound) hush(); }
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -76,9 +77,9 @@ KRAJINA.load().then(function () {
   const orb = { yaw: 0, pitch: 0, drag: false };
   const camMove = (up, dist) => { cfg.camUp = clamp(cfg.camUp + up, -12, 40); cfg.camDist = clamp(cfg.camDist * dist, 2.8, 14); };
   let saveT = 0; const camSave = () => { clearTimeout(saveT); saveT = setTimeout(save, 400); };
-  addEventListener('wheel', (e) => { if (state === 'menu') return; const z = Math.exp(clamp(e.deltaY, -200, 200) * 0.001); if (state === 'air' && camMode === 2) cfg.camFov = clamp(cfg.camFov * z, 22, 75); else camMove(0, z); camSave(); }, { passive: true });
+  addEventListener('wheel', (e) => { if (state === 'menu' || paused) return; const z = Math.exp(clamp(e.deltaY, -200, 200) * 0.001); if (state === 'air' && camMode === 2) cfg.camFov = clamp(cfg.camFov * z, 22, 75); else camMove(0, z); camSave(); }, { passive: true });
   const view = $('c'), drop = () => { orb.drag = false; view.style.cursor = ''; };
-  view.addEventListener('pointerdown', (e) => { if (state === 'menu' || e.button > 2) return; orb.drag = true; orb.id = e.pointerId; orb.x = e.clientX; orb.y = e.clientY; view.style.cursor = 'grabbing'; try { view.setPointerCapture(e.pointerId); } catch { /* ukazatel už zmizel */ } });
+  view.addEventListener('pointerdown', (e) => { if (state === 'menu' || paused || e.button > 2) return; orb.drag = true; orb.id = e.pointerId; orb.x = e.clientX; orb.y = e.clientY; view.style.cursor = 'grabbing'; try { view.setPointerCapture(e.pointerId); } catch { /* ukazatel už zmizel */ } });
   view.addEventListener('pointermove', (e) => { if (!orb.drag || e.pointerId !== orb.id) return; const k = 0.006 * clamp(cam.fov / 45, 0.3, 1.2); orb.yaw = Math.atan2(Math.sin(orb.yaw - (e.clientX - orb.x) * k), Math.cos(orb.yaw - (e.clientX - orb.x) * k)); orb.pitch = clamp(orb.pitch + (e.clientY - orb.y) * k, -2, 2); orb.x = e.clientX; orb.y = e.clientY; });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(n, drop);
   view.addEventListener('dblclick', () => { orb.yaw = orb.pitch = 0; }); view.addEventListener('contextmenu', (e) => { if (state !== 'menu') e.preventDefault(); });
@@ -161,6 +162,7 @@ KRAJINA.load().then(function () {
   if (synth) { findVoice(); synth.addEventListener?.('voiceschanged', findVoice); }
   const CALM = ['chyceno', 'dobre', 'hodSuper', 'pristani', 'ceka'], POINT = ['levou', 'pravou', 'obracene', 'toc', 'posun'];
   function shout(m) {
+    if (!cfg.coach) return;
     if (!m) return; $('say').textContent = m.text;
     const e = $('coach'); e.hidden = false; e.classList.remove('shout'); void e.offsetWidth; if (!CALM.includes(m.key)) e.classList.add('shout');
     bubble = Math.max(3.8, 1.6 + m.text.length * 0.08); moodT = 2.8; mood = POINT.includes(m.key) ? 'point' : CALM.includes(m.key) ? 'idle' : 'yell';
@@ -171,6 +173,24 @@ KRAJINA.load().then(function () {
   // ---------- Průběh ----------
   const setState = (s) => { state = s; st = 0; };
   const showMenu = (on) => { $('front').hidden = !on; $('hud').hidden = on; };
+  const reset = () => { pos = V(); $('res').hidden = true; hush(); idleSaid = true; actPrev = true; toAim(); }; // zpátky na letiště s letadlem v ruce
+  // Hra stojí: pauza nebo vysvětlivky
+  const freeze = () => { for (const k in keys) keys[k] = false; tape.pause(); if (synth) synth.pause(); if (au) au.ctx.suspend(); };
+  const thaw = () => { last = performance.now(); actPrev = true; if (au) au.ctx.resume(); if (synth) synth.resume(); };
+  // Pauza ukáže stejný panel jako menu, let zůstane tak, jak je
+  const TITLE = $('title').innerHTML, LEAD = $('lead').textContent;
+  function setPause(on) {
+    paused = on; $('front').hidden = !on; document.body.classList.toggle('paused', on); orb.drag = false;
+    $('title').innerHTML = on ? 'Pauza' : TITLE; $('lead').textContent = on ? 'Let počká. Co tu změníš, platí hned, jak se do něj vrátíš.' : LEAD;
+    $('go').textContent = on ? 'Pokračovat' : 'Jdeme házet'; $('again').hidden = $('quit').hidden = !on; $('hqn').hidden = !on || cfg.hq === hq;
+    if (on) { freeze(); showRec(); $('go').focus(); } else { save(); document.activeElement?.blur(); thaw(); }
+  }
+  // Nastavení změněné v pauze: vítr se k nové síle plynule dotáhne, zbytek platí hned
+  function applyCfg() {
+    save(); if (!paused) return;
+    g.m = cfg.mass / 1000; air.strength = cfg.th; air.random = cfg.random; if (!cfg.random) air.targetU = cfg.wind;
+    $('hqn').hidden = cfg.hq === hq; hud(0.06);
+  }
   function start() {
     audio(); save();
     air = new Air({ wind: cfg.random ? 1 + Math.random() * 6 : cfg.wind, from: Math.random() * 6.283, random: cfg.random, thermals: cfg.th });
@@ -179,7 +199,7 @@ KRAJINA.load().then(function () {
     { const d = dirOf(air.from); COACH.x = d.x * 4.6 + d.z * 4.2; COACH.z = d.z * 4.6 - d.x * 4.2; coachWalk = 0; pos = V(); }
     showMenu(false); $('res').hidden = true; $('go').blur(); idleSaid = false; actPrev = true; toAim();
   }
-  function toMenu() { setState('menu'); showMenu(true); $('coach').hidden = true; hush(); for (const k in keys) keys[k] = false; camSnap = true; showRec(); $('go').focus(); }
+  function toMenu() { if (cfg.hq !== hq) { save(); location.reload(); return; } setState('menu'); showMenu(true); $('coach').hidden = true; hush(); for (const k in keys) keys[k] = false; camSnap = true; showRec(); $('go').focus(); }
   function toAim() { broken = afoot = false; wreck.hide(); setState('aim'); g.flap = 0; camHead = aim; trail.pts.length = 0; camSnap = true; orb.yaw = orb.pitch = 0; }
   // Kolikátý krok rozběhu a kolik metrů za sebou
   const stepsAt = (s) => { let a = 0; for (let i = 0; i < 3; i++) { if (s < STEPS[i]) return i + (s - a) / (STEPS[i] - a); a = STEPS[i]; } return 3; };
@@ -202,7 +222,8 @@ KRAJINA.load().then(function () {
   }
   // Trenér chodí s pilotem a drží se vlevo vpředu, mimo rozběh a křídlo
   function coachFollow(dt) {
-    const d = dirOf(air.from), o = state === 'spin' ? runFrom : pos, to = V(o.x + d.x * 4.6 + d.z * 4.2, 0, o.z + d.z * 4.6 - d.x * 4.2);
+    const d = dirOf(air.from), o = state === 'spin' ? runFrom : pos; let to = V(o.x + d.x * 4.6 + d.z * 4.2, 0, o.z + d.z * 4.6 - d.x * 4.2);
+    if (state === 'air') { const q = dirOf(Math.atan2(g.p.x - pos.x, -(g.p.z - pos.z)) - 2.1); to = V(pos.x + q.x * 2.6, 0, pos.z + q.z * 2.6); } // za letu stojí šikmo za pilotem
     const dx = to.x - COACH.x, dz = to.z - COACH.z, L = Math.hypot(dx, dz); if (L > 2.5) coachWalk = 1; if (L < 0.15) coachWalk = 0;
     if (coachWalk) { const s = Math.min(L, dt * (L > 8 ? 5.5 : 2.6)); const q = V(COACH.x + dx / L * s, 0, COACH.z + dz / L * s); if (L > 25 || W.canWalk(COACH, q)) { COACH.x = q.x; COACH.z = q.z; } else coachWalk = 0; coachDir = Math.atan2(dx, -dz); }
   }
@@ -287,7 +308,7 @@ KRAJINA.load().then(function () {
     air.update(dt, state === 'air' ? { x: (g.p.x + pos.x) / 2, z: (g.p.z + pos.z) / 2 } : pos);
     const press = act && !actPrev, rel = !act && actPrev; actPrev = act;
     if (act && state === 'air' && g.mode === 'fly' && !(pad && pad.br && pad.th)) stick.brake = 1; // mezerník za letu brzdí
-    if (state === 'aim' || state === 'spin') coachFollow(dt); else coachWalk = 0;
+    if (state === 'aim' || state === 'spin' || (state === 'air' && g.mode === 'fly')) coachFollow(dt); else coachWalk = 0;
     if (state === 'aim') { aim += stick.roll * 1.5 * dt; walk(dt); if (press) { runFrom = { ...pos }; setState('spin'); } else if (!idleSaid && st > 9) { idleSaid = true; say('ceka'); } }
     else if (state === 'spin') { runDt = dt; runUp(); if (rel && st < 0.3) { pos = { ...runFrom }; toAim(); } else if (rel || st > SPIN + LATE) release(); }
     else if (state === 'air') { if (stick.pitch > -0.08) pushOk = true; if (pushOk && stick.pitch < (cfg.acro ? -0.35 : -0.22)) g.push(); flyStep(dt); }
@@ -314,7 +335,9 @@ KRAJINA.load().then(function () {
   function setPlane() {
     plane.visible = !(broken && (state === 'down' || state === 'fetch'));
     const P = plane.position, R = plane.rotation, y0 = gy(pos);
-    if (state === 'menu') { const m = menuSpot(3.1, innerWidth > 1000 ? -0.55 : 0); P.set(m.x, 1.86 + Math.sin(t * 0.9) * 0.02, m.z); R.set(0.62, Math.PI * 0.72 + Math.sin(t * 0.35) * 0.35, Math.sin(t * 0.5) * 0.12); }
+    if (state === 'menu') { // trenér ho drží za trup, shora je vidět celé křídlo
+      const m = menuSpot(4.3, 0.7), a = Math.atan2(m.x - MENU.x, m.z - MENU.z), f = new T.Vector3(-Math.sin(a), 0, -Math.cos(a)), r = new T.Vector3(Math.cos(a), 0, -Math.sin(a)), n = r.clone().multiplyScalar(Math.cos(0.3)).add(tmp.set(0, Math.sin(0.3), 0));
+      mtx.makeBasis(new T.Vector3().crossVectors(n, f), f, n.clone().negate()); plane.quaternion.setFromRotationMatrix(mtx); P.set(m.x, gy(m) + 1.2 + Math.sin(t * 1.3) * 0.006, m.z).addScaledVector(r, 0.5).addScaledVector(f, 0.36); }
     else if (state === 'aim') { const b = aim - 0.1; P.set(pos.x + Math.cos(b) * 1.5, y0 + 1.22 + Math.abs(Math.sin(Math.PI * walkN)) * 0.03 * walkA, pos.z + Math.sin(b) * 1.5); R.set(0, -aim, -0.12); }
     else if (state === 'spin') { const a = smooth(st / RUN), b = smooth((st - RUN) / (SPIN - RUN)), y = spinYaw() - 0.1 + a * 0.4 - b * 0.3; P.set(pos.x + Math.cos(y) * 1.53, y0 + 1.22 + 0.06 * a + 0.16 * b, pos.z + Math.sin(y) * 1.53); R.set(0.1 * b, -y, -0.12 + 0.18 * b); }
     else if (state === 'fetch') { R.set(0, 0, 0); }
@@ -331,7 +354,7 @@ KRAJINA.load().then(function () {
   }
   function drawPeople() {
     const p = plane.position, flying = state === 'air', el = Math.atan2(p.y - gy(pos) - 1.6, Math.hypot(p.x - pos.x, p.z - pos.z)), R = pilot.root.rotation;
-    pilot.root.position.set(pos.x, 0, pos.z); pilot.tx.visible = true; pilot.root.visible = state !== 'menu' && !(flying && camMode === 2 && g.mode === 'fly');
+    pilot.root.position.set(pos.x, 0, pos.z); pilot.tx.visible = true; pilot.root.visible = (state !== 'menu' || !cfg.coach) && !(flying && camMode === 2 && g.mode === 'fly');
     pilot.sticks(flying ? stick.roll : 0, flying ? stick.pitch : 0, flying ? stick.yaw : 0);
     if (state === 'aim') { if (walkA > 0.03) pilot.pose('walk', walkN, walkA); else pilot.pose('aim'); R.y = -aim; }
     else if (state === 'spin') { if (st < RUN) pilot.pose('runup', stepsAt(st), Math.min(1, st / 0.25)); else pilot.pose('pivot', 0, (st - RUN) / (SPIN - RUN)); R.y = -spinYaw(); }
@@ -341,9 +364,12 @@ KRAJINA.load().then(function () {
     else if (state === 'down' && downKind === 'catch') pilot.pose('catch');
     else { pilot.pose('fly', t, clamp(el, -0.3, 1)); R.y = -Math.atan2(p.x - pos.x, -(p.z - pos.z)); }
     pilot.root.position.y += gy(pos); if (state === 'aim' || state === 'spin') { plane.updateMatrixWorld(true); pilot.grab(plane.localToWorld(tmp.copy(plane.userData.peg))); } else if (state === 'down' && downKind === 'catch') pilot.grab(tmp.copy(p)); const q = coach.root.position, C = coach.root.rotation;
-    if (state === 'menu') { const m = menuSpot(4.3, innerWidth > 1000 ? 0.8 : 0.7); q.set(m.x, 0, m.z); C.y = Math.atan2(q.x - MENU.x, q.z - MENU.z); coach.pose(Math.sin(t * 0.4) > 0.5 ? 'yell' : 'idle', t, 0); coach.mouth.scale.y = Math.sin(t * 0.4) > 0.5 ? 0.35 + Math.abs(Math.sin(t * 15)) * 0.8 : 0.15; return; }
+    coach.root.visible = cfg.coach;
+    if (state === 'menu') { const m = menuSpot(4.3, 0.7), talks = Math.sin(t * 0.4) > 0.5; q.set(m.x, gy(m), m.z); C.y = Math.atan2(q.x - MENU.x, q.z - MENU.z); const who = cfg.coach ? coach : pilot; who.root.position.copy(q); who.root.rotation.y = C.y; pilot.tx.visible = false; who.pose('idle', t, 0); plane.updateMatrixWorld(true); who.grab(plane.localToWorld(tmp.set(0, -0.02, 0.06))); /* bez trenéra drží letadlo pilot */ coach.mouth.scale.y = talks ? 0.35 + Math.abs(Math.sin(t * 15)) * 0.8 : 0.15; return; }
     q.set(COACH.x, 0, COACH.z); const th = moodT > 0 && mood === 'point' && flying ? situation().thermal : null, x = th ? th.x : p.x, z = th ? th.z : p.z;
     C.y = -Math.atan2(x - q.x, -(z - q.z)); if (coachWalk) { coach.pose('run', t * 0.7); C.y = -coachDir; } else coach.pose(moodT > 0 ? mood : 'idle', t, th ? 0.6 : clamp(el, -0.2, 1));
+    // Do pohledu pilota nikdy nevleze
+    if (flying && camMode === 2 && g.mode === 'fly' && cfg.coach) { const dx = q.x - pos.x, dz = q.z - pos.z, L = Math.hypot(dx, dz), a = camLook.x - camPos.x, b = camLook.z - camPos.z; coach.root.visible = L > 14 || (dx * a + dz * b) / (L * Math.hypot(a, b) || 1) < 0.35; }
     q.y += gy(q); coach.mouth.scale.y = moodT > 0.6 ? 0.35 + Math.abs(Math.sin(t * 15)) * 0.8 : 0.15;
   }
   function drawThermals() {
@@ -371,7 +397,7 @@ KRAJINA.load().then(function () {
     if (trail.l.visible) { for (let i = 0; i < trail.n; i++) { const j = Math.min(i * 3, trail.pts.length - 3); tp.setXYZ(i, trail.pts[j], trail.pts[j + 1], trail.pts[j + 2]); } tp.needsUpdate = true; }
     W.updateSock(air, t); camera(dt); W.update(cam, t, W.wind);
     W.aimSun(state === 'menu' ? menuSpot(8, 1) : flying && p.y > 12 ? p : pos);
-    { const fly = flying && g.mode === 'fly', br = flying ? +stick.brake : 0; plane.userData.control(flying ? stick.roll : state === 'menu' ? Math.sin(t * 1.3) : 0, flying ? stick.pitch : state === 'menu' ? Math.sin(t * 0.9) * 0.6 : 0, flying ? stick.yaw : state === 'menu' ? Math.sin(t * 0.7) : 0, [-0.03, 0.05, 0.13][g.flap] * (1 - br) + 0.95 * br, flying ? clamp(g.CL * g.speed * g.speed * 0.6 * 0.21 / (g.m * 9.81), -2, 8) : state === 'spin' ? 2 : 0, fly || state === 'menu' ? dt : Math.max(dt, 0.01)); }
+    { const fly = flying && g.mode === 'fly', br = flying ? +stick.brake : 0; plane.userData.control(flying ? stick.roll : 0, flying ? stick.pitch : 0, flying ? stick.yaw : 0, [-0.03, 0.05, 0.13][g.flap] * (1 - br) + 0.95 * br, flying ? clamp(g.CL * g.speed * g.speed * 0.6 * 0.21 / (g.m * 9.81), -2, 8) : state === 'spin' ? 2 : 0, fly || state === 'menu' ? dt : Math.max(dt, 0.01)); }
     renderer.render(scene, cam);
   }
   // Volné otáčení: kolem letadla (na zemi kolem pilota), v pohledu pilota se točí jen hlava. Mezi -8 a 86 stupni, ať se obraz nepřevrátí.
@@ -387,7 +413,7 @@ KRAJINA.load().then(function () {
   }
   function camera(dt) {
     const want = new T.Vector3(), look = new T.Vector3(), p = plane.position, y0 = gy(pos), ease = (r) => (camSnap ? 1 : 1 - Math.exp(-dt * r)); let fov = 55, k = ease(5);
-    if (state === 'menu') { const m = menuSpot(6, innerWidth > 1000 ? -1.5 : 0); want.set(MENU.x, 1.62, MENU.z); look.set(m.x, innerWidth > 1000 ? 0.35 : -0.4, m.z); fov = 50; k = 1; }
+    if (state === 'menu') { const m = menuSpot(6, innerWidth > 1000 ? -0.5 : 0.7); want.set(MENU.x, 1.62, MENU.z); look.set(m.x, innerWidth > 1000 ? 1.2 : -0.4, m.z); fov = 50; k = 1; }
     else if (state === 'aim' || state === 'spin' || state === 'fetch' || afoot) { if (state === 'aim' || afoot) camHead = aim; const d = dirOf(camHead); want.set(pos.x - d.x * 5.6 - d.z * 0.5, y0 + 2.7, pos.z - d.z * 5.6 + d.x * 0.5); look.set(pos.x + d.x * 5, y0 + 1.9, pos.z + d.z * 5); }
     else if (state === 'air' && (camMode === 2 || g.mode !== 'fly')) { // výlet a pohled od pilota: stojíme na zemi
       const d = dirOf(aim), b = camMode === 2 && g.mode === 'fly' ? 0 : 5.6; want.set(pos.x - d.x * b, y0 + (b ? 2.1 : 1.72), pos.z - d.z * b); look.copy(p);
@@ -401,6 +427,8 @@ KRAJINA.load().then(function () {
     const free = orbit(want, look, dt); if (free) k = Math.max(k, ease(18));
     if (state === 'air' && camPos.distanceTo(want) > 60) { camPos.copy(want); camLook.copy(look); }
     camPos.lerp(want, k); camLook.lerp(look, ease(16)); camPos.y = Math.max(camPos.y, gy(camPos) + 0.45); cam.position.copy(camPos); cam.lookAt(camLook);
+    // V menu je střed obrazu uprostřed místa vedle panelu
+    if (state === 'menu' && innerWidth > 1000) cam.setViewOffset(innerWidth, innerHeight, -$('front').offsetWidth / 2, 0, innerWidth, innerHeight); else if (cam.view) cam.clearViewOffset();
     cam.fov += (fov - cam.fov) * ease(4); cam.updateProjectionMatrix(); camSnap = state === 'menu';
   }
 
@@ -414,7 +442,7 @@ KRAJINA.load().then(function () {
   let span = 90;
   function drawMap(wh, look, shown) {
     const c = pen('map'), d = Math.hypot(g.p.x - pos.x, g.p.z - pos.z), want = shown ? clamp(d * 1.3, 90, 1500) : 90; span += (want - span) * 0.12; const k = 84 / span;
-    c.save(); hexPath(c, 100, 100, 90); c.fillStyle = '#5d6240'; c.fill(); c.clip(); c.translate(100, 100); c.rotate(-look); c.scale(k, k); c.translate(-pos.x, -pos.z); c.drawImage(W.map, -1280, -1280, 2560, 2560); if (span < 700) c.drawImage(W.mapNear, -200, -200, 400, 400);
+    c.save(); hexPath(c, 100, 100, 90); c.fillStyle = '#5d6240'; c.fill(); c.clip(); c.translate(100, 100); c.rotate(-look); c.scale(k, k); c.translate(-pos.x, -pos.z); c.drawImage(W.mapWide, -3072, -3072, 6144, 6144); c.drawImage(W.map, -1280, -1280, 2560, 2560); if (span < 700) c.drawImage(W.mapNear, -200, -200, 400, 400);
     if (cfg.see) for (const th of air.list) { const P = air.power(th); if (P < 0.4) continue; const q = air.centerAt(th, 60); c.fillStyle = `rgba(255,210,31,${clamp(P * 0.28, 0.15, 0.6)})`; c.beginPath(); c.arc(q.x, q.z, Math.max(air.radiusAt(th, 60), 5 / k), 0, 7); c.fill(); }
     const lw = (n) => n / k; if (shown && trail.pts.length > 5) { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = lw(1.6); c.beginPath(); for (let i = 0; i < trail.pts.length; i += 3) c.lineTo(trail.pts[i], trail.pts[i + 2]); c.stroke(); }
     c.fillStyle = '#17181b'; c.beginPath(); c.arc(pos.x, pos.z, lw(6.5), 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(pos.x, pos.z, lw(4), 0, 7); c.fill();
@@ -463,18 +491,17 @@ KRAJINA.load().then(function () {
   function save() { store.set('cfg', cfg); }
   function sync() { $('massv').textContent = cfg.mass + ' g'; $('massn').textContent = massNote(); $('windv').textContent = cs(cfg.wind) + ' m/s'; $('windn').textContent = windName(cfg.wind); $('windset').hidden = cfg.random; drawScale(); }
   function showRec() { $('rec').textContent = best.launch ? `Tvoje rekordy: let ${mmss(best.time)}, hod ${cs(best.launch, 0)} m, výška ${cs(best.high, 0)} m, chyceno ${best.catches}×` : ''; }
-  // Konce křídla v menu: karbonové šestiúhelníky jako na Maatu
-  function drawHex() {
-    const R = 27, dy = R * Math.sqrt(3), dx = R * 1.5, pt = (x, y, r) => Array.from({ length: 6 }, (_, k) => `${(x + Math.cos(k * Math.PI / 3) * r).toFixed(1)},${(y + Math.sin(k * Math.PI / 3) * r).toFixed(1)}`).join(' ');
-    for (const id of ['tipl', 'tipr']) { let s = ''; for (let i = 0; i < 4; i++) for (let j = -1; j < 9; j++) { if (i > 2 && j % 3 === 1) continue; s += `<polygon points="${pt(i * dx + 8, j * dy + (i % 2 ? dy / 2 : 0) + 10, R - 3)}"/>`; } $(id).innerHTML = s; }
-  }
   $('mass').value = cfg.mass; $('wind').value = cfg.wind; $('see').checked = cfg.see; setMode(); for (const r of document.getElementsByName('ctl')) r.onchange = () => { cfg.acro = r.value === 'acro'; };
   document.querySelector(`[name=wm][value=${cfg.random ? 'rnd' : 'set'}]`).checked = true;
-  for (const r of document.getElementsByName('hq')) { r.checked = (r.value === '1') === hq; r.onchange = () => { cfg.hq = r.value === '1'; save(); location.reload(); }; }
+  for (const r of document.getElementsByName('hq')) { r.checked = (r.value === '1') === hq; r.onchange = () => { cfg.hq = r.value === '1'; save(); if (!paused) location.reload(); }; }
   for (const r of document.querySelectorAll('[name=th]')) { r.checked = +r.value === cfg.th; r.onchange = () => { if (r.checked) cfg.th = +r.value; }; }
   for (const r of document.querySelectorAll('[name=wm]')) r.onchange = () => { if (r.checked) { cfg.random = r.value === 'rnd'; sync(); } };
   $('mass').oninput = (e) => { cfg.mass = +e.target.value; sync(); }; $('wind').oninput = (e) => { cfg.wind = +e.target.value; sync(); }; $('vario').checked = cfg.vario; $('vario').onchange = (e) => { cfg.vario = e.target.checked; }; $('see').onchange = (e) => { cfg.see = e.target.checked; };
-  $('go').onclick = start; $('help').onclick = () => $('dhelp').showModal();
+  $('snd').checked = cfg.sound; $('snd').onchange = (e) => { cfg.sound = e.target.checked; if (!cfg.sound) hush(); };
+  $('coachon').checked = cfg.coach; $('coachon').onchange = (e) => { cfg.coach = e.target.checked; if (!cfg.coach) { hush(); bubble = 0; $('coach').hidden = true; } };
+  $('sets').addEventListener('input', applyCfg); $('sets').addEventListener('change', applyCfg);
+  $('go').onclick = () => (paused ? setPause(false) : start()); $('pause').onclick = () => setPause(true); $('again').onclick = () => { setPause(false); reset(); }; $('quit').onclick = () => { setPause(false); toMenu(); };
+  $('help').onclick = () => $('dhelp').showModal();
   for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 
   // Nastavení vysílačky: hráč pohne pákou a hra si najde osu i smysl
@@ -495,17 +522,18 @@ KRAJINA.load().then(function () {
     for (const [x, u, v, t] of [[110, r.yaw, r.brake === null ? 0 : r.brake * 2 - 1, r.brake === null ? 'směrovka' : 'směrovka a brzdy'], [490, r.roll, r.pitch, 'křidélka a výškovka']]) { c.strokeStyle = '#17181b'; c.strokeRect(x - 80, 10, 160, 160); c.strokeStyle = '#ccc'; c.beginPath(); c.moveTo(x, 12); c.lineTo(x, 168); c.moveTo(x - 78, 90); c.lineTo(x + 78, 90); c.stroke(); c.fillStyle = '#ff4a1c'; c.beginPath(); c.arc(x + u * 72, 90 + v * 72, 11, 0, 7); c.fill(); c.fillStyle = '#17181b'; c.fillText(t, x, 202); }
     if (r.flap !== null) c.fillText(['Speed', 'Cesta', 'Termika'][r.flap], 300, 78); if (r.act !== null) { c.fillStyle = r.act ? '#ff4a1c' : '#999'; c.fillText(r.act ? 'Hod!' : 'hod', 300, 118); }
   }
-  const padSeen = () => { const p = gp(); $('cal').textContent = !p ? 'Nastavit vysílačku nebo gamepad' : pad && pad.id === p.id ? 'Vysílačka připravená, vyzkoušet' : 'Vysílačka připojená, nastavit'; };
+  const padSeen = () => { const p = gp(); $('cal').textContent = !p ? 'Nastavit vysílačku' : pad && pad.id === p.id ? 'Vyzkoušet vysílačku' : 'Nastavit vysílačku'; };
   addEventListener('gamepadconnected', padSeen); addEventListener('gamepaddisconnected', padSeen); $('dcal').addEventListener('close', padSeen);
 
   // ---------- Smyčka ----------
-  function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); drawHex(); }
-  function tick(dt) { if (state === 'menu') { t += dt; calibrate(dt); air.update(dt, HOME); } else update(dt); draw(dt); if (state !== 'menu') hud(dt); sound(dt); }
-  let last = 0;
+  function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; camSnap = true; }
+  // Tlačítko Start na gamepadu
+  let startWas = false; const startBtn = () => { const p = gp(), v = !!p && p.mapping === 'standard' && !!p.buttons[9]?.pressed, hit = v && !startWas; startWas = v; if (hit && state !== 'menu' && !document.querySelector('dialog[open]')) setPause(!paused); };
+  function tick(dt) { startBtn(); if (paused) { calibrate(dt); draw(0); return; } if (state === 'menu') { t += dt; calibrate(dt); air.update(dt, HOME); } else update(dt); draw(dt); if (state !== 'menu') hud(dt); sound(dt); }
   function loop(now) { const dt = clamp((now - last) / 1000, 0.001, 0.05); last = now; if (!window.__game.manual && !(state !== 'menu' && $('dhelp').open)) tick(dt); requestAnimationFrame(loop); }
   // Pro ladění a testy v prohlížeči
-  window.__game = { tick, sim: update, keys, world: W, situation, manual: false, get voice() { return voice && voice.name; }, renderer, scene, cam, get s() { return { state, st, g, air, aim, pos, flight, cfg, best, cal, pad, info: renderer.info.render }; }, setAim(v) { aim = v; }, setPos(x, z) { pos = V(x, 0, z); } };
+  window.__game = { tick, sim: update, keys, world: W, situation, manual: false, get voice() { return voice && voice.name; }, renderer, scene, cam, get s() { return { state, paused, st, g, air, aim, pos, flight, cfg, best, cal, pad, info: renderer.info.render }; }, setAim(v) { aim = v; }, setPos(x, z) { pos = V(x, 0, z); } };
   // Vysvětlivky za letu: N je otevře i zavře, Esc zavře, hra mezitím stojí
-  $('dhelp').onclose = () => { last = performance.now(); actPrev = true; if (au) au.ctx.resume(); if (synth) synth.resume(); };
+  $('dhelp').onclose = () => { if (!paused) thaw(); };
   addEventListener('resize', resize); resize(); sync(); showRec(); requestAnimationFrame(loop);
 }).catch((e) => { console.error(e); document.querySelector('.lead').textContent = 'Hru se nepodařilo načíst. Zkus stránku obnovit.'; });

@@ -1,7 +1,7 @@
 // Krajina kolem letiště: terén z výškopisu, ortofoto, tráva, stromy, domy, obloha.
 (function (root) {
   'use strict';
-  const K = {}, HALF = 1280, NEAR = 200, clamp01 = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
+  const K = {}, HALF = 1280, WIDE = 3072, NEAR = 200, clamp01 = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
   const rand = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
   const inside = (p, x, z) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [e, f] = p[j]; if ((b > z) !== (f > z) && x < (e - a) * (z - b) / (f - b) + a) r = !r; } return r; };
 
@@ -10,14 +10,18 @@
   const MOUNDS = [[-183, -93, -124, -121, 8, 2.6], [-107, -146, -72, -173, 8, 2.8], [-66, -184, -38, -205, 8, 2.8], [-179, -224, -162, -199, 7, 2.2], [-298, -192, -277, -153, 8, 2.4], [-269, -139, -269, -105, 7, 2.2], [-306, -388, -332, -331, 7, 2], [-227, -506, -227, -505, 15, 2.4], [-149, -644, -110, -598, 8, 2.2], [-90, -587, -57, -547, 7, 2]];
   const mound = (x, z) => { let m = 0; for (const [a, b, c, d, r, h] of MOUNDS) { const ux = c - a, uz = d - b, u = clamp01(((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz)), q = Math.hypot(a + ux * u - x, b + uz * u - z) / r; if (q < 1) m = Math.max(m, h * smooth((1 - q) * 1.25) * (0.88 + 0.12 * Math.sin(x * 0.31 + z * 0.23))); } return m; };
   const M = 321;
-  // dem = Int16Array 321 × 321 v cm od výšky letiště. Za okrajem se krajina zrcadlí a zvedá do kopců.
-  K.heightOf = (dem) => {
-    const mirror = (v) => { v = Math.abs(((v + HALF) % (4 * HALF) + 4 * HALF) % (4 * HALF)); return v > 2 * HALF ? 4 * HALF - v : v; };
+  // dem: 321 × 321 bodů na 2,56 km, wide: 385 × 385 bodů na 6,1 km, obojí v cm od výšky letiště.
+  // Až za okrajem širšího výřezu se krajina zrcadlí a zvedá do kopců.
+  const grid = (d, m, half) => {
+    const mirror = (v) => { v = Math.abs(((v + half) % (4 * half) + 4 * half) % (4 * half)); return v > 2 * half ? 4 * half - v : v; };
+    return (x, z) => { const i = Math.min(m - 1.001, mirror(x) / (2 * half) * (m - 1)), j = Math.min(m - 1.001, mirror(z) / (2 * half) * (m - 1)), a = i | 0, b = j | 0, u = i - a, v = j - b, k = b * m + a; return ((d[k] * (1 - u) + d[k + 1] * u) * (1 - v) + (d[k + m] * (1 - u) + d[k + m + 1] * u) * v) / 100; };
+  };
+  K.heightOf = (dem, wide) => {
+    const A = grid(dem, M, HALF), Z = grid(wide, 385, WIDE);
     return (x, z) => {
-      const i = Math.min(M - 1.001, mirror(x) / (2 * HALF) * (M - 1)), j = Math.min(M - 1.001, mirror(z) / (2 * HALF) * (M - 1)), a = i | 0, b = j | 0, u = i - a, v = j - b, k = b * M + a;
-      let h = ((dem[k] * (1 - u) + dem[k + 1] * u) * (1 - v) + (dem[k + M] * (1 - u) + dem[k + M + 1] * u) * v) / 100;
+      const q = Math.max(Math.abs(x), Math.abs(z)), e = smooth((q - 1100) / 160); let h = e < 1 ? A(x, z) * (1 - e) : 0; if (e > 0) h += Z(x, z) * e;
       const o = Math.max(Math.abs(x - 6) - 50, Math.abs(z) - 95); if (o < 45) h *= smooth(o / 45); // plocha letiště je rovná
-      const far = clamp01((Math.max(Math.abs(x), Math.abs(z)) - 1700) / 3500); if (far) h += far * (70 + 38 * Math.sin(x * 0.0013 + 1) + 30 * Math.cos(z * 0.0017));
+      const far = clamp01((q - 3100) / 2900); if (far) h += far * (70 + 38 * Math.sin(x * 0.0013 + 1) + 30 * Math.cos(z * 0.0017));
       return h + (Math.abs(x) < 360 ? mound(x, z) : 0);
     };
   };
@@ -40,8 +44,10 @@
   K.SUN = SUN;
 
   K.make = (scene, renderer, high) => {
-    const B = root.BECHOVICE, W = { high }, rnd = rand(4242), H = K.heightOf(bin('vyska')), c = new T.Color(), m4 = new T.Matrix4(), qu = new T.Quaternion(), e = new T.Euler(), v1 = new T.Vector3(), v2 = new T.Vector3();
-    W.h = H; W.onField = (x, z) => B.field.some((p) => inside(p, x, z)); W.inWater = (x, z) => B.water.some((p) => inside(p, x, z));
+    const B = root.BECHOVICE, W = { high }, rnd = rand(4242), H = K.heightOf(bin('vyska'), bin('vyska2')), c = new T.Color(), m4 = new T.Matrix4(), qu = new T.Quaternion(), e = new T.Euler(), v1 = new T.Vector3(), v2 = new T.Vector3();
+    // Voda mimo blízký snímek: počet obrysů, pak počet bodů a body v decimetrech; první obrys je břeh, další ostrovy
+    const lakes = []; { const D = bin('voda'); for (let k = 0; k < D.length;) { const r = []; for (let n = D[k++]; n > 0; n--) { const p = []; for (let m = D[k++]; m > 0; m--, k += 2) p.push([D[k] / 10, D[k + 1] / 10]); r.push(p); } if (r.length) lakes.push(r); } }
+    W.h = H; W.onField = (x, z) => B.field.some((p) => inside(p, x, z)); W.inWater = (x, z) => (Math.max(Math.abs(x), Math.abs(z)) < 1500 && B.water.some((p) => inside(p, x, z))) || lakes.some((r) => inside(r[0], x, z) && !r.slice(1).some((p) => inside(p, x, z)));
 
     // ---------- Obloha a světlo ----------
     const HAZE = new T.Color(0xc4d6e2); scene.background = HAZE; scene.fog = new T.Fog(HAZE, 350, 5600);
@@ -74,15 +80,16 @@
     const shrink = (i, n) => (Math.min(i.width, renderer.capabilities.maxTextureSize) > n ? canvas(n, n, (q) => q.drawImage(i, 0, 0, n, n)) : i);
     // Střechy ze snímku by prosvítaly pod modely, překryje je kus trávy odvedle
     const clean = (i) => canvas(i.width, i.height, (q, w) => { q.drawImage(i, 0, 0); const k = w / 400; for (const [x, z, rx, rz, dx] of [[34.7, 11.4, 6.5, 9.5, -15], [37.6, -21.5, 4.5, 5, -12]]) { const W2 = Math.ceil(rx * 2 * k), H2 = Math.ceil(rz * 2 * k); q.drawImage(canvas(W2, H2, (r) => { r.drawImage(i, (x + dx - rx + 200) * k, (z - rz + 200) * k, W2, H2, 0, 0, W2, H2); r.globalCompositeOperation = 'destination-in'; r.filter = `blur(${k}px)`; r.fillRect(1.6 * k, 1.6 * k, W2 - 3.2 * k, H2 - 3.2 * k); }), (x - rx + 200) * k, (z - rz + 200) * k); } });
-    const farT = tex(shrink(img.okoli, high ? 4096 : 2048)), nearT = tex(shrink(clean(img.letiste), high ? 4096 : 1024)); farT.wrapS = farT.wrapT = T.MirroredRepeatWrapping;
+    const farT = tex(shrink(img.okoli, high ? 4096 : 2048)), nearT = tex(shrink(clean(img.letiste), high ? 4096 : 1024)); const wideT = tex(shrink(img.dalka, high ? 4096 : 2048)); wideT.wrapS = wideT.wrapT = T.MirroredRepeatWrapping;
     W.mapNear = canvas(1024, 1024, (q) => { q.filter = 'saturate(1.35) brightness(.82)'; q.drawImage(img.letiste, 0, 0, 1024, 1024); });
     W.map = canvas(1024, 1024, (q) => { q.filter = 'saturate(1.35) brightness(.82)'; q.drawImage(img.okoli, 0, 0, 1024, 1024); }); // zmenšený snímek pro mapku, 2,5 m na bod
-    const G = { tFar: { value: farT }, tNear: { value: nearT }, tGrass: { value: tex(img.trava, false, true) }, tSoil: { value: tex(img.hlina, false, true) } };
+    W.mapWide = canvas(1024, 1024, (q) => { q.filter = 'saturate(1.35) brightness(.82)'; q.drawImage(img.dalka, 0, 0, 1024, 1024); });
+    const G = { tWide: { value: wideT }, tFar: { value: farT }, tNear: { value: nearT }, tGrass: { value: tex(img.trava, false, true) }, tSoil: { value: tex(img.hlina, false, true) } };
     // Barva země v bodě xz: ortofoto, zblízka jeho ostřejší výřez, mírně oteplené
-    const GCOL = `uniform sampler2D tFar,tNear;
+    const GCOL = `uniform sampler2D tWide,tFar,tNear;
       vec3 grade(vec3 c){float l=dot(c,vec3(.3,.6,.1));c=mix(vec3(l),c,1.32);return max(c*vec3(.93,.94,.67),0.);}
       float lawn(vec2 p){vec2 a=abs(p-vec2(3.,0.));return (1.-smoothstep(34.,42.,a.x))*(1.-smoothstep(88.,94.,a.y));}
-      vec3 orto(vec2 p){vec3 f=texture2D(tFar,vec2(p.x+1280.,1280.-p.y)/2560.).rgb;vec2 a=abs(p);float k=1.-smoothstep(170.,196.,max(a.x,a.y));if(k>0.)f=mix(f,texture2D(tNear,vec2(p.x+200.,200.-p.y)/400.).rgb,k);f=grade(f);float g=dot(f,vec3(.3,.6,.1));return mix(f,g*vec3(.90,1.12,.42),.5*lawn(p));}\n`;
+      vec3 orto(vec2 p){vec2 a=abs(p);float e=smoothstep(1130.,1270.,max(a.x,a.y));vec3 f=vec3(0.);if(e<1.)f=texture2D(tFar,vec2(p.x+1280.,1280.-p.y)/2560.).rgb*(1.-e);if(e>0.)f+=texture2D(tWide,vec2(p.x+3072.,3072.-p.y)/6144.).rgb*e;float k=1.-smoothstep(170.,196.,max(a.x,a.y));if(k>0.)f=mix(f,texture2D(tNear,vec2(p.x+200.,200.-p.y)/400.).rgb,k);f=grade(f);float g=dot(f,vec3(.3,.6,.1));return mix(f,g*vec3(.90,1.12,.42),.5*lawn(p));}\n`;
     const groundMat = mat(0xffffff, { roughness: 1, envMapIntensity: 0.35 });
     groundMat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, G); s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
@@ -96,8 +103,8 @@
         diffuseColor.rgb=o*k;`);
     };
     // Mřížka je u letiště hustá a k obzoru řídne
-    { const N = high ? 440 : 240, U = (i) => { const u = i / N * 2 - 1, a = Math.abs(u); return Math.sign(u) * 6200 * (0.05 * a + 0.95 * a ** 3); }, pos = new Float32Array((N + 1) ** 2 * 3), idx = new Uint32Array(N * N * 6); let k = 0;
-      for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = U(i), z = U(j); pos[k++] = x; pos[k++] = H(x, z); pos[k++] = z; } k = 0;
+    { const N = high ? 560 : 280, U = (i) => { const u = i / N * 2 - 1, a = Math.abs(u); return Math.sign(u) * 6200 * (0.05 * a + 0.95 * a ** 3); }, pos = new Float32Array((N + 1) ** 2 * 3), idx = new Uint32Array(N * N * 6); let k = 0;
+      for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = U(i), z = U(j); pos[k++] = x; pos[k++] = H(x, z) - (W.inWater(x, z) ? 2 : 0); pos[k++] = z; } k = 0;
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx[k++] = a; idx[k++] = b; idx[k++] = a + 1; idx[k++] = b; idx[k++] = b + 1; idx[k++] = a + 1; }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(new T.BufferAttribute(idx, 1)); g.computeVertexNormals(); const o = new T.Mesh(g, groundMat); o.receiveShadow = true; o.frustumCulled = false; scene.add(o); }
     // Valy mají vlastní hustší síť, aby nebyly hranaté
@@ -108,6 +115,7 @@
     const wm = mat(0x2f443f, { roughness: 0.07, metalness: 0.1, envMapIntensity: 1.5 });
     wm.onBeforeCompile = (s) => { s.uniforms.uT = wind.uT; s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader = 'varying vec3 vW;uniform float uT;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `{float f=1./(1.+distance(vW,cameraPosition)*.012);vec2 q=vW.xz;vec2 n=vec2(sin(q.x*1.3+q.y*.7+uT*1.6)+sin(q.x*-.6+q.y*2.1+uT*2.1),cos(q.x*.9-q.y*1.5+uT*1.3)+sin(q.y*2.7+uT*1.9))*.03*f;normal=normalize(normal+(viewMatrix*vec4(n.x,0.,n.y,0.)).xyz);}`); };
+    for (const r of lakes) { let y = 1e9; for (const [x, z] of r[0]) y = Math.min(y, H(x, z)); const V2 = (p) => p.map(([x, z]) => new T.Vector2(x, -z)), s = new T.Shape(V2(r[0])); s.holes = r.slice(1).map((p) => new T.Path(V2(p))); const o = new T.Mesh(new T.ShapeGeometry(s).rotateX(-Math.PI / 2), wm); o.position.y = y + 0.4; scene.add(o); }
     for (const p of B.water) { let y = 1e9; for (const [x, z] of p) y = Math.min(y, H(x, z)); const o = new T.Mesh(new T.ShapeGeometry(new T.Shape(p.map(([x, z]) => new T.Vector2(x, -z)))).rotateX(-Math.PI / 2), wm); o.position.y = y + 0.25; o.receiveShadow = true; scene.add(o); }
 
     // ---------- Stromy ----------
@@ -145,6 +153,7 @@
     { const D = bin('stromy'), isPoplar = (x, z) => B.poplars.some(([a, b]) => Math.hypot(a - x, b - z) < 26);
       const add = (x, z, h, kind) => { const w = kind === 3 ? 1 : 0.88 + rnd() * 0.3, k = KIND[kind], t = { x, z, h, p: kind * 2 + (rnd() < 0.5 ? 0 : 1), a: rnd() * 6.283, w, y: H(x, z), c: new T.Color().setHSL(k.tint[0] + (rnd() - 0.5) * 0.035, k.tint[1] + (rnd() - 0.5) * 0.12, k.tint[2] + (rnd() - 0.5) * 0.11) }; trees.push(t); const r = h * k.w * w / 2; solidAdd({ x, z, y: t.y, r: r * 0.86, h: h * 0.97, lo: h * k.lo * 0.8, t: kind === 3 ? r * 0.8 : Math.max(0.2, h * 0.03) }); };
       for (let i = 0; i < D.length; i += 3) { const x = D[i] / 10, z = D[i + 1] / 10, h = D[i + 2] / 10; if (!high && Math.hypot(x, z) > 500 && i % 2) continue; if (x > 26 && x < 46 && Math.abs(z) < 60) continue; if (isPoplar(x, z)) continue; add(x, z, h, h < 3.2 ? 3 : rnd() < 0.62 ? 0 : 1); }
+      { const D2 = bin('stromy2'); for (let i = 0; i < D2.length; i += high ? 3 : 9) add(D2[i] / 10, D2[i + 1] / 10, D2[i + 2] / 10, rnd() < 0.55 ? 0 : 1); } // dál než 1,3 km od letiště
       for (let i = 1; i < B.poplars.length; i++) { const [a, b] = [B.poplars[i - 1], B.poplars[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; for (let d = 0; d < L; d += 8.5) { const u = d / L; add(a[0] + (b[0] - a[0]) * u + nx * 7 + rnd() - 0.5, a[1] + (b[1] - a[1]) * u + nz * 7 + rnd() - 0.5, 21 + rnd() * 6, 2); } }
       // Zarostlé valy
       for (const [a, b, cc, d, r, h] of MOUNDS) { const L = Math.hypot(cc - a, d - b); for (let i = 0; i < L * 0.55 + 6; i++) { const u = rnd(), an = rnd() * 6.283, q = Math.sqrt(rnd()) * r * 0.8; add(a + (cc - a) * u + Math.cos(an) * q, b + (d - b) * u + Math.sin(an) * q, 0.6 + rnd() * 1.1, 3); } } }
@@ -167,7 +176,7 @@
     // Blízké stromy celé z listí; seznam se přepočítá, když se kamera posune
     const CAP = high ? 260 : 60, near = protos.map((p) => { const mk = (g, m) => { const o = new T.InstancedMesh(g, m, CAP); o.count = 0; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = false; scene.add(o); return o; }; const l = mk(p.leaf, p.mat); l.setColorAt(0, c.set(1, 1, 1)); l.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: clT[p.k.tx], alphaTest: 0.42, side: T.DoubleSide }); return { l, w: mk(p.wood, barkM) }; });
     let lodX = 1e9, lodZ = 1e9;
-    const lod = (x, z) => { if (Math.hypot(x - lodX, z - lodZ) < 14) return; lodX = x; lodZ = z; const R0 = high ? 150 : 60, list = trees.map((t) => [Math.hypot(t.x - x, t.z - z), t]).filter((q) => q[0] < R0).sort((a, b) => a[0] - b[0]); for (const q of near) q.l.count = q.w.count = 0;
+    const lod = (x, z) => { if (Math.hypot(x - lodX, z - lodZ) < 14) return; lodX = x; lodZ = z; const R0 = high ? 150 : 60, list = []; for (const t of trees) { const d = Math.hypot(t.x - x, t.z - z); if (d < R0) list.push([d, t]); } list.sort((a, b) => a[0] - b[0]); for (const q of near) q.l.count = q.w.count = 0;
       let R = R0; for (const [d, t] of list) { const q = near[t.p], i = q.l.count; if (i >= CAP) { R = d; break; } m4.compose(v1.set(t.x, t.y, t.z), qu.setFromEuler(e.set(0, t.a, 0)), v2.set(t.h * t.w, t.h, t.h * t.w)); q.l.setMatrixAt(i, m4); q.w.setMatrixAt(i, m4); q.l.setColorAt(i, c.copy(t.c).multiplyScalar(2.6)); q.l.count = q.w.count = i + 1; }
       for (const q of near) { q.l.instanceMatrix.needsUpdate = q.w.instanceMatrix.needsUpdate = q.l.instanceColor.needsUpdate = true; } LOD.value.set(x, z, R, 0); };
 
@@ -189,7 +198,7 @@
     { const TILE = high ? 34 : 20, N = high ? 60000 : 12000, v = [], nr = [], BL = 5; for (let i = 0; i < BL; i++) { const a = i * 2.4 + 0.3, dx = Math.cos(a), dz = Math.sin(a), o = 0.012 + i * 0.013, w = 0.0042, h = 0.75 + (i % 3) * 0.2, bx = dx * (o + 0.045), bz = dz * (o + 0.045); v.push(dx * o - dz * w, 0, dz * o + dx * w, dx * o + dz * w, 0, dz * o - dx * w, bx, h, bz); nr.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
       const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nr, 3)); g.instanceCount = N; const A = new Float32Array(N * 4); for (let i = 0; i < N; i++) A.set([rnd() * TILE, rnd() * TILE, rnd() * 6.283, rnd()], i * 4); g.setAttribute('iA', new T.InstancedBufferAttribute(A, 4));
       const gm = new T.MeshLambertMaterial({ side: T.DoubleSide }); gm.onBeforeCompile = (s) => { Object.assign(s.uniforms, wind, grassU, { tFar: G.tFar, tNear: G.tNear });
-        s.vertexShader = SWAY + `attribute vec4 iA;uniform sampler2D tMap;uniform vec3 uC;varying vec3 vC;\n` + GCOL.replaceAll('texture2D(', 'textureLod(').replace('/2560.)', '/2560.,1.)').replace('/400.)', '/400.,1.)') + s.vertexShader.replace('#include <begin_vertex>', `
+        s.vertexShader = SWAY + `attribute vec4 iA;uniform sampler2D tMap;uniform vec3 uC;varying vec3 vC;\n` + GCOL.replaceAll('texture2D(', 'textureLod(').replace('/2560.)', '/2560.,1.)').replace('/6144.)', '/6144.,1.)').replace('/400.)', '/400.,1.)') + s.vertexShader.replace('#include <begin_vertex>', `
           vec2 q=uC.xz+mod(iA.xy-uC.xz,${TILE.toFixed(1)})-${(TILE / 2).toFixed(1)};vec4 mp=textureLod(tMap,(q+200.5)/401.,0.);float r=distance(q,uC.xz)/${(TILE / 2).toFixed(1)};
           float ed=1.-smoothstep(.62,1.,r),hh=mp.r*(.55+iA.w*.8)*ed*step(max(abs(q.x),abs(q.y)),198.);float ca=cos(iA.z),sa=sin(iA.z),wd=1.+mp.r*3.;
           vec3 transformed=vec3((position.x*ca-position.z*sa)*wd,position.y*hh,(position.x*sa+position.z*ca)*wd);
@@ -207,16 +216,24 @@
       o.count = k; fl.count = f; o.frustumCulled = fl.frustumCulled = false; o.receiveShadow = true; scene.add(o, fl); }
 
     // ---------- Domy ----------
+    // Nejmenší obdélník kolem půdorysu, delší stranou podél u
+    const frame = (P0) => { let best = null; for (let i = 0; i < P0.length; i++) { const [px, pz] = P0[i], [nx, nz] = P0[(i + 1) % P0.length], dx = nx - px, dz = nz - pz, L = Math.hypot(dx, dz); if (L < 1) continue; const ux = dx / L, uz = dz / L; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const [a, b] of P0) { const s = a * ux + b * uz, t = -a * uz + b * ux; a0 = Math.min(a0, s); a1 = Math.max(a1, s); b0 = Math.min(b0, t); b1 = Math.max(b1, t); } const S = (a1 - a0) * (b1 - b0); if (!best || S < best.S) best = { S, ux, uz, a0, a1, b0, b1 }; }
+      if (best && best.a1 - best.a0 < best.b1 - best.b0) { const { S, ux, uz, a0, a1, b0, b1 } = best; best = { S, ux: -uz, uz: ux, a0: b0, a1: b1, b0: -a1, b1: -a0 }; } return best; };
     { const wall = (base) => { const t = tex(canvas(256, 192, (q, w, h) => { q.fillStyle = base; q.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { q.fillStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,255,255'},.035)`; q.fillRect(rnd() * w, rnd() * h, 3 + rnd() * 20, 2 + rnd() * 8); } for (const x of [40, 150]) { q.fillStyle = '#f3f1ea'; q.fillRect(x, 52, 66, 84); q.fillStyle = '#2c3a44'; q.fillRect(x + 6, 58, 25, 72); q.fillRect(x + 35, 58, 25, 72); } }), true, true); t.repeat.set(1 / 5.5, 1 / 3); return mat(0xffffff, { map: t }); };
       const tile = (col) => { const t = tex(canvas(64, 64, (q) => { q.fillStyle = col; q.fillRect(0, 0, 64, 64); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { q.fillStyle = `rgba(0,0,0,${0.08 + rnd() * 0.14})`; q.fillRect(i * 16, j * 16, 15, 4); q.fillRect(i * 16, j * 16, 2, 16); } }), true, true); t.repeat.set(0.7, 0.7); return mat(0xffffff, { map: t, side: T.DoubleSide }); };
-      const walls = ['#e9dfc8', '#e6e2da', '#d9c7a2', '#cfd3cf'].map(wall), roofs = ['#9c4a30', '#84402f', '#6f6a66', '#a4553a'].map(tile), flat = mat(0x8d8f8e);
-      for (const h of B.house) { const P0 = h.p, [x, z] = P0[0]; if (Math.abs(x) > HALF || Math.abs(z) > HALF || Math.hypot(x, z) < 60) continue;
-        let y = 1e9; for (const [a, b] of P0) y = Math.min(y, H(a, b)); const wm2 = walls[(rnd() * 4) | 0], hh = h.h, sh = new T.Shape(P0.map(([a, b]) => new T.Vector2(a, -b))), big = Math.abs(T.ShapeUtils.area(sh.getPoints())) > 420, eave = big ? hh : hh * 0.62, o = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: eave + 1.5, bevelEnabled: false }).rotateX(-Math.PI / 2), [flat, wm2]); o.position.y = y - 1.5; scene.add(o); if (big) continue;
-        // Sedlová střecha nad nejmenším obdélníkem kolem půdorysu
-        let best = null; for (let i = 1; i < P0.length; i++) { const dx = P0[i][0] - P0[i - 1][0], dz = P0[i][1] - P0[i - 1][1], L = Math.hypot(dx, dz); if (L < 1) continue; const ux = dx / L, uz = dz / L; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const [a, b] of P0) { const s = a * ux + b * uz, t = -a * uz + b * ux; a0 = Math.min(a0, s); a1 = Math.max(a1, s); b0 = Math.min(b0, t); b1 = Math.max(b1, t); } const S2 = (a1 - a0) * (b1 - b0); if (!best || S2 < best.S) best = { S: S2, ux, uz, a0, a1, b0, b1 }; } if (!best) continue;
-        let { ux, uz, a0, a1, b0, b1 } = best; if (a1 - a0 < b1 - b0) { [ux, uz, a0, a1, b0, b1] = [-uz, ux, b0, b1, -a1, -a0]; } a0 -= 0.4; a1 += 0.4; b0 -= 0.4; b1 += 0.4; const bm = (b0 + b1) / 2, y0 = y + eave - 0.1, y1 = y + eave + Math.min(4.5, (b1 - b0) * 0.42), V = (s, t, yy) => [s * ux - t * uz, yy, s * uz + t * ux];
-        const q = [V(a0, b0, y0), V(a1, b0, y0), V(a1, bm, y1), V(a0, bm, y1), V(a0, b1, y0), V(a1, b1, y0)], g = new T.BufferGeometry(), F = [0, 1, 2, 0, 2, 3, 3, 2, 5, 3, 5, 4], GB = [0, 3, 4, 1, 5, 2], len = a1 - a0, sl = Math.hypot(b1 - bm, y1 - y0), uvq = [[0, 0], [len, 0], [len, sl], [0, sl], [0, 0], [len, 0]];
-        g.setAttribute('position', new T.Float32BufferAttribute([...F, ...GB].flatMap((i) => q[i]), 3)); g.setAttribute('uv', new T.Float32BufferAttribute([...F, ...GB].flatMap((i) => uvq[i]), 2)); g.addGroup(0, 12, 0); g.addGroup(12, 6, 1); g.computeVertexNormals(); const plain = walls[4] || (walls[4] = mat(0xe4dccb, { side: T.DoubleSide })); scene.add(new T.Mesh(g, [roofs[(rnd() * 4) | 0], plain])); } }
+      // Všechny domy v jednom kuse; vzdálenější jsou uložené jako počet bodů, výška a půdorys v decimetrech
+      const D = bin('domy'), wl = { p: [], u: [], c: [] }, rf = { p: [], u: [], c: [] }, tri = (o, col, ...v) => { for (const [x, y, z, a, b] of v) { o.p.push(x, y, z); o.u.push(a, b); o.c.push(col.r, col.g, col.b); } }, quad = (o, col, a, b, c2, d) => tri(o, col, a, b, c2, a, c2, d);
+      const WC = [0xe9dfc8, 0xe6e2da, 0xd9c7a2, 0xcfd3cf, 0xf0ece2].map((h) => new T.Color(h)), RC = [0x9c4a30, 0x84402f, 0x6f6a66, 0xa4553a, 0x7a4636].map((h) => new T.Color(h)), GREY = [0x8d8f8e, 0xa3a5a2, 0x77797a].map((h) => new T.Color(h)), pick = (l) => l[(rnd() * l.length) | 0];
+      const list = []; for (let k = 0; k < D.length;) { const p = [], n = D[k++], h = D[k++] / 10; for (let i = 0; i < n; i++, k += 2) p.push([D[k] / 10, D[k + 1] / 10]); list.push({ p, h }); }
+      for (const h of B.house) { const [x, z] = h.p[0]; if (Math.abs(x) < HALF && Math.abs(z) < HALF && Math.hypot(x, z) > 60) list.push(h); }
+      for (const { p, h: hh } of list) { const q0 = p[0], q1 = p[p.length - 1], P0 = q0[0] === q1[0] && q0[1] === q1[1] ? p.slice(0, -1) : p, n = P0.length;
+        let y = 1e9; for (const [a, b] of P0) y = Math.min(y, H(a, b)); const v2 = P0.map(([a, b]) => new T.Vector2(a, b)), S = Math.abs(T.ShapeUtils.area(v2)), f = frame(P0), big = S > 420 || !f || S < f.S * 0.62, eave = big ? hh : hh * 0.62, top = y + eave, wc = pick(WC); let run = 0;
+        for (let i = 0; i < n; i++) { const [a, b] = P0[i], [q, r] = P0[(i + 1) % n], L = Math.hypot(q - a, r - b); quad(wl, wc, [a, y - 1.5, b, run, -1.5], [q, y - 1.5, r, run + L, -1.5], [q, top, r, run + L, eave], [a, top, b, run, eave]); run += L; }
+        if (big) { const col = pick(GREY); for (const t of T.ShapeUtils.triangulateShape(v2, [])) tri(rf, col, ...t.map((i) => [P0[i][0], top, P0[i][1], 0.02, 0.6])); continue; }
+        const { ux, uz } = f, a0 = f.a0 - 0.4, a1 = f.a1 + 0.4, b0 = f.b0 - 0.4, b1 = f.b1 + 0.4, bm = (b0 + b1) / 2, y0 = top - 0.1, y1 = top + Math.min(4.5, (b1 - b0) * 0.42), len = a1 - a0, sl = Math.hypot(b1 - bm, y1 - y0), Q = (s, t, yy, u, v) => [s * ux - t * uz, yy, s * uz + t * ux, u, v], rc = pick(RC);
+        quad(rf, rc, Q(a0, b0, y0, 0, 0), Q(a1, b0, y0, len, 0), Q(a1, bm, y1, len, sl), Q(a0, bm, y1, 0, sl)); quad(rf, rc, Q(a0, bm, y1, 0, sl), Q(a1, bm, y1, len, sl), Q(a1, b1, y0, len, 0), Q(a0, b1, y0, 0, 0));
+        for (const e2 of [a0 + 0.4, a1 - 0.4]) tri(wl, wc, Q(e2, b0, y0, 0, 0.1), Q(e2, bm, y1, 0.1, 0.2), Q(e2, b1, y0, 0.2, 0.1)); }
+      for (const [o, m] of [[wl, wall('#ffffff')], [rf, tile('#ffffff')]]) { m.vertexColors = true; m.side = T.DoubleSide; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(o.p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(o.u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(o.c, 3)); g.computeVertexNormals(); const q = new T.Mesh(g, m); q.frustumCulled = false; scene.add(q); } }
 
     // ---------- Mraky ----------
     // Kumulus: shluk koulí s plochou základnou, osvětlený shora, okraje rozbité šumem
