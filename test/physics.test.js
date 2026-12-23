@@ -78,7 +78,12 @@ test('letadlo neplave: po krátkém ťuknutí se hned uklidní', () => {
   for (const acro of [false, true]) { const r = tap(acro, 'roll', acro ? 1 : .6); assert.ok(r.more < (acro ? 11 : 5), 'dotáčení ' + r.more); }
   for (const v of [.5, -.5]) { const r = tap(false, 'pitch', v); assert.ok(r.back > -1.5, 'houpání ' + r.back); }
 });
-test('dobrý hod s 240 g při 3 m/s dá kolem 60 m, dokonalý kolem 70 m', () => { const a = toss(.24, 3).h, b = toss(.24, 3, 0, 1.12).h; assert.ok(a > 58 && a < 62.5, String(a)); assert.ok(b > 68 && b < 72, String(b)); });
+test('běžný hod dá kolem 63 m, dokonalý kolem 70 m a výš už to nejde ani s balastem a ve větru', () => {
+  const P = globalThis.F3K.throwPower, h = (late, m = .24, w = 3) => toss(m, w, 0, P(late, 1.75), 7).h;
+  for (const late of [-.06, .06]) assert.ok(Math.abs(h(late) - 63) < 1, late + ': ' + h(late));
+  assert.ok(Math.abs(h(0) - 70) < 1, String(h(0))); assert.ok(h(-.2) < 57 && h(.2) < 57);
+  for (const m of [.21, .24, .3, .38]) for (const w of [0, 3, 5, 8]) assert.ok(h(0, m, w) < 71.5, `${m} ${w}: ${h(0, m, w)}`);
+});
 test('náhodný vítr se mění a drží meze, termika se doplňuje', () => {
   const air = new Air({ wind: 4, random: true, rng: rngOf(3) }); let lo = 99, hi = 0;
   for (let i = 0; i < 6000; i++) { air.update(.1, V()); lo = Math.min(lo, air.U); hi = Math.max(hi, air.U); assert.equal(air.list.length, 24); }

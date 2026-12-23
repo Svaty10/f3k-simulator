@@ -4654,6 +4654,8 @@ void main() {
   }
 
   // Režimy klapek: speed, cestovní, termika
+  // Síla hodu podle toho, o kolik sekund se spínač pustí mimo ideální okamžik: celé žluté pole (±0,06 s) je běžný hod, střed dokonalý.
+  const throwPower = (late, spin) => { const o = Math.max(0, Math.abs(late) - 0.06), base = late < 0 ? Math.pow(clamp((spin - o) / spin, 0.15, 1), 1.25) : 1 - o * 0.9; return base * (1 + 0.08 * (1 - smooth((Math.abs(late) - 0.015) / 0.045))); };
   const FLAPS = [
     { name: 'Speed', trim: 0.27, cd0: 0.0165, clm: 0.15, max: 0.82 },
     { name: 'Cesta', trim: 0.52, cd0: 0.0185, clm: 0.42, max: 0.98 },
@@ -4662,12 +4664,14 @@ void main() {
 
   class Glider {
     constructor(mass) { this.m = mass; this.p = V(); this.v = V(); this.u = V(0, 1, 0); this.f = V(0, 0, -1); this.mode = 'idle'; this.flap = 1; this.CL = 0.5; this.rate = 0; this.speed = 0; this.gust = 0; this.stalled = false; }
-    // heading: skutečný směr výletu, power 0..1.05
+    // heading: skutečný směr výletu, power 0..1.08 (1 = běžný dobrý hod)
     launch(pos, heading, power, air) {
       const w = air.at(pos), U = Math.hypot(w.x, w.z), d = dirOf(heading);
       // Hod napříč větrem: letadlo jde bokem a ztrácí energii.
       const side = U > 0.1 ? Math.abs(d.x * w.z - d.z * w.x) / U : 0;
-      const v0 = 40.7 * power * Math.pow(this.m / 0.24, -0.13) * (1 - 0.2 * side * Math.min(1, U / 8));
+      const head = Math.max(0, -(d.x * w.x + d.z * w.z) - 2);
+      // Naladěno podle skutečných hodů: běžně 63 m, dokonale 70 m. Silnější protivítr ani balast strop už nezvedají.
+      const v0 = power * (42.05 * Math.pow(this.m / 0.24, -0.2) * (1 - 0.2 * side * Math.min(1, U / 8)) - 1.15 * head);
       const e = 0.5;
       this.p = { ...pos }; this.v = V(d.x * Math.cos(e) * v0, Math.sin(e) * v0, d.z * Math.cos(e) * v0);
       const va = add(this.v, w, -1); this.f = norm(va);
@@ -4742,7 +4746,7 @@ void main() {
       if (this.mode !== 'fly' || this.t < 6) this.launchHeight = Math.max(this.launchHeight, this.t < 14 && (this.mode !== 'fly' || this.v.y > 0.8) ? this.p.y : 0);
     }
   }
-  root.F3K = { Air, Glider, FLAPS, V, add, mul, len, norm, cross, dot, dirOf, clamp, smooth };
+  root.F3K = { Air, Glider, FLAPS, V, add, mul, len, norm, cross, dot, dirOf, clamp, smooth, throwPower };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -5173,7 +5177,10 @@ window.PODKLADY = {
   // ---------- Výška terénu ----------
   // Valy severně od letiště ve výškopisu nejsou (navezli je později), tvar je podle ortofota: x1, z1, x2, z2, poloměr, výška
   const MOUNDS = [[-183, -93, -124, -121, 8, 2.6], [-107, -146, -72, -173, 8, 2.8], [-66, -184, -38, -205, 8, 2.8], [-179, -224, -162, -199, 7, 2.2], [-298, -192, -277, -153, 8, 2.4], [-269, -139, -269, -105, 7, 2.2], [-306, -388, -332, -331, 7, 2], [-227, -506, -227, -505, 15, 2.4], [-149, -644, -110, -598, 8, 2.2], [-90, -587, -57, -547, 7, 2]];
-  const mound = (x, z) => { let m = 0; for (const [a, b, c, d, r, h] of MOUNDS) { const ux = c - a, uz = d - b, u = clamp01(((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz)), q = Math.hypot(a + ux * u - x, b + uz * u - z) / r; if (q < 1) m = Math.max(m, h * smooth((1 - q) * 1.25) * (0.88 + 0.12 * Math.sin(x * 0.31 + z * 0.23))); } return m; };
+  // Haldy na skládce u cesty, bez zarostlého porostu
+  const HEAPS = [[75, -123.3, 83.5, -106.7, 6.5, 2.3], [24, -137.5, 28.5, -139.5, 5, 1.8], [30, -134, 34.5, -133.5, 4.5, 1.6], [37, -136.5, 40, -135, 4, 1.3], [48, -142, 55, -142, 4, 1.5], [29, -106.5, 31, -105, 5, 1.7], [36.5, -114.2, 37, -114, 2.8, 1], [35.5, -124.5, 39.5, -129.5, 2.4, 0.9], [43, -120, 54, -129, 3.6, 1.3], [70, -143, 77, -137, 6, 1.9], [80, -131, 85, -127, 4.5, 1.4], [48, -115, 56, -121, 5, 1.2]];
+  const bump = (list, x, z) => { let m = 0; for (const [a, b, c, d, r, h] of list) { const ux = c - a, uz = d - b, u = clamp01(((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz)), q = Math.hypot(a + ux * u - x, b + uz * u - z) / r; if (q < 1) m = Math.max(m, h * smooth((1 - q) * 1.25) * (0.88 + 0.12 * Math.sin(x * 0.31 + z * 0.23))); } return m; };
+  const mound = (x, z) => bump(MOUNDS, x, z), heap = (x, z) => bump(HEAPS, x, z);
   const M = 321;
   // dem: 321 × 321 bodů na 2,56 km, wide: 385 × 385 bodů na 6,1 km, obojí v cm od výšky letiště.
   // Až za okrajem širšího výřezu se krajina zrcadlí a zvedá do kopců.
@@ -5187,7 +5194,7 @@ window.PODKLADY = {
       const q = Math.max(Math.abs(x), Math.abs(z)), e = smooth((q - 1100) / 160); let h = e < 1 ? A(x, z) * (1 - e) : 0; if (e > 0) h += Z(x, z) * e;
       const o = Math.max(Math.abs(x - 6) - 50, Math.abs(z) - 95); if (o < 45) h *= smooth(o / 45); // plocha letiště je rovná
       const far = clamp01((q - 3100) / 2900); if (far) h += far * (70 + 38 * Math.sin(x * 0.0013 + 1) + 30 * Math.cos(z * 0.0017));
-      return h + (Math.abs(x) < 360 ? mound(x, z) : 0);
+      return h + (Math.abs(x) < 360 ? mound(x, z) + (x > 15 && x < 95 && z < -95 && z > -150 ? heap(x, z) : 0) : 0);
     };
   };
   if (typeof document === 'undefined') { root.KRAJINA = K; return; }
@@ -5273,8 +5280,8 @@ window.PODKLADY = {
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx[k++] = a; idx[k++] = b; idx[k++] = a + 1; idx[k++] = b; idx[k++] = b + 1; idx[k++] = a + 1; }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(new T.BufferAttribute(idx, 1)); g.computeVertexNormals(); const o = new T.Mesh(g, groundMat); o.receiveShadow = true; o.frustumCulled = false; scene.add(o); }
     // Valy mají vlastní hustší síť, aby nebyly hranaté
-    for (const [a, b, cc, d, r] of MOUNDS) { const L = Math.hypot(cc - a, d - b) || 1, ux = (cc - a) / L, uz = (d - b) / L, nu = Math.ceil((L + 2 * r + 2) / 1.2), nv = Math.ceil((2 * r + 2) / 1.2), g = new T.PlaneGeometry(1, 1, nu, nv), q = g.attributes.position;
-      for (let i = 0; i < q.count; i++) { const s = (q.getX(i) + 0.5) * (L + 2 * r + 2) - r - 1, t = q.getY(i) * (2 * r + 2), x = a + ux * s + uz * t, z = b + uz * s - ux * t; q.setXYZ(i, x, H(x, z) + (mound(x, z) > 0.05 ? 0.06 : -0.35), z); }
+    for (const [a, b, cc, d, r] of [...MOUNDS, ...HEAPS]) { const L = Math.hypot(cc - a, d - b) || 1, ux = (cc - a) / L, uz = (d - b) / L, nu = Math.ceil((L + 2 * r + 2) / 1.2), nv = Math.ceil((2 * r + 2) / 1.2), g = new T.PlaneGeometry(1, 1, nu, nv), q = g.attributes.position;
+      for (let i = 0; i < q.count; i++) { const s = (q.getX(i) + 0.5) * (L + 2 * r + 2) - r - 1, t = q.getY(i) * (2 * r + 2), x = a + ux * s + uz * t, z = b + uz * s - ux * t; q.setXYZ(i, x, H(x, z) + (mound(x, z) + heap(x, z) > 0.05 ? 0.06 : -0.35), z); }
       g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; g.computeVertexNormals(); } const o = new T.Mesh(g, groundMat); o.receiveShadow = true; scene.add(o); }
     // Voda
     const wm = mat(0x2f443f, { roughness: 0.07, metalness: 0.1, envMapIntensity: 1.5 });
@@ -5376,7 +5383,7 @@ window.PODKLADY = {
     { const N = high ? 5200 : 1400, g = new T.BufferGeometry(), p = [], u = [], n = [], ix = []; for (let i = 0; i < 3; i++) { const a = i * 1.047, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5, b = i * 4; p.push(-x, 0, -z, x, 0, z, x, 0.62, z, -x, 0.62, -z); u.push(0, 0, 1, 0, 1, 1, 0, 1); for (let k = 0; k < 4; k++) n.push(0, 1, 0); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); }
       g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setIndex(ix);
       const cut = cutout('trs'), tt = tex(canvas(512, 256, (q) => { q.drawImage(cut, 210, 0, 300, 100, 0, 20, 512, 236); })), o = new T.InstancedMesh(g, swayMat({ map: tt, alphaTest: 0.3 }, 0.12), N), fl = new T.InstancedMesh(new T.IcosahedronGeometry(0.03, 0), mat(0xffffff), N); let k = 0, f = 0;
-      for (let i = 0; i < 90000 && k < N; i++) { const x = (rnd() - 0.5) * 380, z = (rnd() - 0.5) * 390, d = roadD(x, z), md = mound(x, z); if (W.onField(x, z) || d < 3.6 || (d > 9 && md < 0.3) || W.inWater(x, z)) continue; const s = 0.45 + rnd() * 0.75, y = H(x, z) - 0.03; m4.compose(v1.set(x, y, z), qu.setFromEuler(e.set(0, rnd() * 6, 0)), v2.set(s, s * (0.8 + rnd() * 0.6), s)); o.setMatrixAt(k, m4); o.setColorAt(k++, c.setHSL(0.17 + rnd() * 0.07, 0.3, 0.55 + rnd() * 0.25).multiplyScalar(2));
+      for (let i = 0; i < 90000 && k < N; i++) { const x = (rnd() - 0.5) * 380, z = (rnd() - 0.5) * 390, d = roadD(x, z), md = mound(x, z); if (W.onField(x, z) || d < 3.6 || (d > 9 && md < 0.3) || heap(x, z) > 0.05 || (z > -141 && z < -92 && x > 3 + (z + 160) * 0.35 && x < 90) || W.inWater(x, z)) continue; const s = 0.45 + rnd() * 0.75, y = H(x, z) - 0.03; m4.compose(v1.set(x, y, z), qu.setFromEuler(e.set(0, rnd() * 6, 0)), v2.set(s, s * (0.8 + rnd() * 0.6), s)); o.setMatrixAt(k, m4); o.setColorAt(k++, c.setHSL(0.17 + rnd() * 0.07, 0.3, 0.55 + rnd() * 0.25).multiplyScalar(2));
         if (rnd() < 0.22) { fl.setMatrixAt(f, m4.compose(v1.set(x + 0.1, y + 0.36 * s, z), qu, v2.set(1, 0.6, 1))); fl.setColorAt(f++, c.setHex([0xd8261c, 0xf4f1e6, 0xf2c924, 0x6a7fd6][(rnd() * 4) | 0])); } }
       o.count = k; fl.count = f; o.frustumCulled = fl.frustumCulled = false; o.receiveShadow = true; scene.add(o, fl); }
 
@@ -5391,7 +5398,7 @@ window.PODKLADY = {
       const WC = [0xe9dfc8, 0xe6e2da, 0xd9c7a2, 0xcfd3cf, 0xf0ece2].map((h) => new T.Color(h)), RC = [0x9c4a30, 0x84402f, 0x6f6a66, 0xa4553a, 0x7a4636].map((h) => new T.Color(h)), GREY = [0x8d8f8e, 0xa3a5a2, 0x77797a].map((h) => new T.Color(h)), pick = (l) => l[(rnd() * l.length) | 0];
       const list = []; for (let k = 0; k < D.length;) { const p = [], n = D[k++], h = D[k++] / 10; for (let i = 0; i < n; i++, k += 2) p.push([D[k] / 10, D[k + 1] / 10]); list.push({ p, h }); }
       for (const h of B.house) { const [x, z] = h.p[0]; if (Math.abs(x) < HALF && Math.abs(z) < HALF && Math.hypot(x, z) > 60) list.push(h); }
-      for (const { p, h: hh } of list) { const q0 = p[0], q1 = p[p.length - 1], P0 = q0[0] === q1[0] && q0[1] === q1[1] ? p.slice(0, -1) : p, n = P0.length;
+      for (const { p, h: h0 } of list) { const hh = Math.max(2.8, h0); const q0 = p[0], q1 = p[p.length - 1], P0 = q0[0] === q1[0] && q0[1] === q1[1] ? p.slice(0, -1) : p, n = P0.length;
         let y = 1e9; for (const [a, b] of P0) y = Math.min(y, H(a, b)); const v2 = P0.map(([a, b]) => new T.Vector2(a, b)), S = Math.abs(T.ShapeUtils.area(v2)), f = frame(P0), big = S > 420 || !f || S < f.S * 0.62, eave = big ? hh : hh * 0.62, top = y + eave, wc = pick(WC); let run = 0;
         for (let i = 0; i < n; i++) { const [a, b] = P0[i], [q, r] = P0[(i + 1) % n], L = Math.hypot(q - a, r - b); quad(wl, wc, [a, y - 1.5, b, run, -1.5], [q, y - 1.5, r, run + L, -1.5], [q, top, r, run + L, eave], [a, top, b, run, eave]); run += L; }
         if (big) { const col = pick(GREY); for (const t of T.ShapeUtils.triangulateShape(v2, [])) tri(rf, col, ...t.map((i) => [P0[i][0], top, P0[i][1], 0.02, 0.6])); continue; }
@@ -5568,6 +5575,92 @@ window.PODKLADY = {
       }; }
   };
   window.AREAL = A;
+})();
+
+</script>
+<script>
+// Skládka u cesty a dvůr plný vraků jihovýchodně od letiště. Polohy, natočení a barvy jsou opsané z ortofota ČÚZK.
+(function () {
+  'use strict';
+  const T = THREE, A = {}, rand = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+  A.make = (scene, W) => {
+    const rnd = rand(4711), r = (a, b) => a + rnd() * (b - a), pick = (l) => l[(rnd() * l.length) | 0], H = W.h;
+    // Vše se slévá do dvou sítí: plechy s rzí a ostatní (skla, gumy, beton)
+    const buf = { rust: { p: [], n: [], c: [], u: [] }, plain: { p: [], n: [], c: [], u: [] } }, M = new T.Matrix4(), m2 = new T.Matrix4(), E = new T.Euler(), Q = new T.Quaternion(), S1 = new T.Vector3(1, 1, 1), col = new T.Color(); let off = 0;
+    const put = (g, color, kind = 'rust', x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+      const q = g.index ? g.toNonIndexed() : g.clone(); q.applyMatrix4(m2.compose(new T.Vector3(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S1)); const P = q.attributes.position, b = buf[kind];
+      for (let i = 0; i < P.count; i++) b.u.push((P.getX(i) + P.getZ(i) * 0.7) / 3.2 + off, (P.getY(i) + P.getZ(i) * 0.4) / 3.2 + off * 1.7);
+      q.applyMatrix4(M); b.p.push(...P.array); b.n.push(...q.attributes.normal.array); col.set(color); for (let i = 0; i < P.count; i++) b.c.push(col.r, col.g, col.b);
+    };
+    const box = (w, h, d, color, kind, ...at) => put(new T.BoxGeometry(w, h, d), color, kind, ...at);
+    const side = (pts, w) => new T.ExtrudeGeometry(new T.Shape(pts.map(([x, y]) => new T.Vector2(x, y))), { depth: w, bevelEnabled: false }).translate(0, 0, -w / 2);
+    const place = (x, z, a, tilt = 0.03) => { off = rnd(); M.compose(new T.Vector3(x, H(x, z), z), Q.setFromEuler(E.set(r(-tilt, tilt), -a, r(-tilt, tilt), 'YXZ')), S1); };
+    const WG = new T.CylinderGeometry(0.31, 0.31, 0.19, 14).rotateX(Math.PI / 2), HG = new T.CylinderGeometry(0.18, 0.18, 0.2, 10).rotateX(Math.PI / 2), GL = 0x1d262b, BK = 0x1b1c1d, RUST = [0x6e3a22, 0x7d4a2c, 0x5a3425, 0x86583a];
+    const wheels = (xs, w, lost = 0.25) => { for (const x of xs) for (const s of [-1, 1]) if (rnd() > lost) { put(WG, BK, 'plain', x, 0.31, s * w); put(HG, 0x8b8d8c, 'rust', x, 0.31, s * w); } };
+
+    // Příď: světla, maska, nárazník a značka; bok: spáry dveří
+    const nose = (x, y, w) => { for (const s of [-1, 1]) { box(0.05, 0.2, 0.26, 0xcfd6d8, 'plain', x, y, s * w * 0.37); box(0.052, 0.08, 0.26, 0xb8752a, 'plain', x, y - 0.15, s * w * 0.37); } box(0.05, 0.2, w * 0.44, 0x141617, 'plain', x, y, 0); box(0.14, 0.16, w + 0.04, 0x3a3c3d, 'plain', x, y - 0.32, 0); };
+    const seams = (xs, y0, y1, w) => { for (const x of xs) for (const s of [-1, 1]) box(0.025, y1 - y0, 0.012, 0x1a1a1a, 'plain', x, (y0 + y1) / 2, s * (w / 2 + 0.002)); };
+    // ---------- Vozidla ---------- (předek míří na +x)
+    const K = {
+      auto(c, L = 4.2) { const l = L / 2, e = rnd() < 0.5 ? 0.55 : 0; // kombi nebo sedan
+        put(side([[-l, 0.3], [-l + 0.02, 0.86], [-l + 0.9, 0.93], [l - 1.25, 0.9], [l - 0.12, 0.74], [l, 0.6], [l, 0.3]], 1.62), c);
+        put(side([[-l + 0.85 - e, 0.9], [-l + 1.3 - e, 1.36], [l - 1.95, 1.37], [l - 1.2, 0.89]], 1.42), GL, 'plain'); box(L - 3.15 + e, 0.05, 1.38, c, 'rust', -0.33 - e / 2, 1.39, 0);
+        for (const s of [-1, 1]) { box(0.09, 0.46, 0.04, c, 'rust', -0.15, 1.13, s * 0.715); box(0.05, 0.13, 0.2, 0x9c1f1b, 'plain', -l, 0.74, s * 0.66); }
+        nose(l - 0.01, 0.6, 1.6); box(0.12, 0.14, 1.62, 0x3a3c3d, 'plain', -l, 0.42, 0); seams([-1.05, -0.12, 0.82], 0.36, 0.89, 1.62); for (const x of [-l + 0.8, l - 0.85]) for (const s of [-1, 1]) put(new T.CircleGeometry(0.38, 16), 0x111213, 'plain', x, 0.34, s * 0.815, 0, s > 0 ? 0 : Math.PI, 0);
+        if (rnd() < 0.3) box(1.05, 0.04, 1.4, c, 'rust', l - 0.98, 1.28, 0, 0, 0, -0.95); // otevřená kapota
+        wheels([-l + 0.8, l - 0.85], 0.74); },
+      dodavka(c, L = 5) { const l = L / 2; put(side([[-l, 0.35], [-l, 2.05], [-l + 0.1, 2.15], [l - 1.35, 2.15], [l - 0.55, 1.2], [l - 0.05, 1.0], [l, 0.35]], 1.85), c);
+        put(new T.BoxGeometry(0.03, 1.02, 1.6), GL, 'plain', l - 0.93, 1.68, 0, 0, 0, 0.7); for (const s of [-1, 1]) box(0.85, 0.5, 0.03, GL, 'plain', l - 1.65, 1.6, s * 0.93); box(0.03, 0.55, 1.4, GL, 'plain', -l - 0.01, 1.6, 0); nose(l, 0.78, 1.8); seams([l - 2.15, l - 1.15], 0.45, 1.95, 1.85); wheels([-l + 0.95, l - 0.95], 0.86); },
+      nakladak(c, L = 8, b = 0x9a968c, open = false) { const l = L / 2, n = L - 2.3; box(L - 0.3, 0.22, 0.9, 0x2a2522, 'rust', 0, 0.75, 0); put(side([[l - 2, 0.6], [l - 2, 2.55], [l - 0.35, 2.55], [l, 1.6], [l, 0.6]], 2.2), c); put(new T.BoxGeometry(0.04, 0.85, 1.95), GL, 'plain', l - 0.17, 2.08, 0, 0, 0, 0.35); for (const s of [-1, 1]) box(0.75, 0.6, 0.03, GL, 'plain', l - 0.95, 2.0, s * 1.105); nose(l, 1.05, 2.1); seams([l - 1.4, l - 0.5], 0.65, 1.7, 2.2);
+        if (open) { box(n, 0.12, 2.3, b, 'rust', -l + n / 2, 0.98, 0); for (const s of [-1, 1]) { box(n, 0.65, 0.07, b, 'rust', -l + n / 2, 1.35, s * 1.15); box(0.07, 0.65, 2.3, b, 'rust', -l + n / 2 + s * n / 2, 1.35, 0); } heap(-l + n / 2, 1.1, n * 0.7, 1.5, 9); } else box(n, 1.95, 2.3, b, 'rust', -l + n / 2, 1.9, 0);
+        M.multiply(m2.makeScale(1, 1.4, 1.35)); wheels([-l + 0.9, -l + 1.9, l - 1.1], 0.72, 0.12); },
+      karavan(c, L = 4.6) { const l = L / 2; put(side([[-l, 0.5], [-l - 0.08, 1.3], [-l + 0.25, 2.3], [l - 0.3, 2.35], [l + 0.05, 1.5], [l - 0.1, 0.5]], 2.05), c); for (const s of [-1, 1]) { box(L * 0.28, 0.55, 0.03, GL, 'plain', -L * 0.22, 1.6, s * 1.03); box(L * 0.2, 0.55, 0.03, GL, 'plain', L * 0.2, 1.6, s * 1.03); box(L * 0.98, 0.12, 0.02, 0x8a5a3a, 'rust', 0, 1.1, s * 1.035); } box(0.5, 0.08, 0.5, 0xb9b8b0, 'rust', 0, 2.38, 0); box(1.1, 0.07, 0.09, 0x3a3532, 'rust', l + 0.5, 0.5, 0); wheels([0], 0.95, 0.1); },
+      vlek(c, L = 4.6) { const l = L / 2; box(L, 0.1, 1.9, c, 'rust', 0, 0.7, 0); for (const s of [-1, 1]) { box(L, 0.5, 0.06, c, 'rust', 0, 1.0, s * 0.95); box(0.06, 0.5, 1.9, c, 'rust', s * l, 1.0, 0); } box(1.2, 0.08, 0.1, c, 'rust', l + 0.6, 0.6, 0); wheels([-0.4, 0.4], 1.05, 0.2); heap(0, 0.8, L * 0.7, 1.2, 8); },
+      kontejner(c, L = 4.5, w = 2.3) { box(L, 2.2, w, c, 'rust', 0, 1.25, 0); for (let i = 0; i < L / 0.45; i++) for (const s of [-1, 1]) box(0.12, 2.1, 0.05, c, 'rust', -L / 2 + 0.25 + i * 0.45, 1.25, s * w / 2); },
+      srot(c, L = 4) { heap(0, 0, L, L * 0.6, 26); },
+      prkna(c, L = 4) { for (let i = 0; i < 14; i++) box(L * r(0.7, 1), 0.05, r(0.15, 0.3), pick([0xb08a55, 0x9b7a4c, 0xc29a63, 0x7d6848]), 'plain', r(-0.2, 0.2), 0.08 + i * 0.055, r(-0.6, 0.6), 0, r(-0.12, 0.12), 0); },
+      bagr(c) { for (const s of [-1, 1]) box(3, 0.65, 0.5, 0x26221f, 'rust', 0, 0.35, s * 0.9); box(2.5, 0.95, 2, c, 'rust', -0.3, 1.25, 0); box(1.2, 1.3, 0.95, c, 'rust', 0.35, 2.3, 0.45); box(1.24, 0.7, 0.8, GL, 'plain', 0.36, 2.45, 0.45); box(3, 0.32, 0.3, c, 'rust', 2.0, 2.5, -0.4, 0, 0, 0.55); box(2.3, 0.26, 0.26, c, 'rust', 3.9, 2.4, -0.4, 0, 0, -1.1); box(0.7, 0.6, 0.8, 0x4a3a30, 'rust', 4.35, 1.15, -0.4, 0, 0, 0.4); },
+    };
+    // Hromádka šrotu: plechy, trubky a krabice
+    function heap(x, y, L, w, n) { for (let i = 0; i < n; i++) { const u = r(-1, 1), v = r(-1, 1), h = y + (1 - Math.max(Math.abs(u), Math.abs(v))) * 0.8 * rnd(), at = [x + u * L / 2, h + 0.1, v * w / 2, r(-0.5, 0.5), r(0, 3.1), r(-0.5, 0.5)], c = pick([...RUST, 0x7f8583, 0x4d565a, 0xa65a24, 0x3f5a6e]); if (i % 3 === 0) put(new T.CylinderGeometry(0.05, 0.05, r(0.8, 2), 6).rotateZ(Math.PI / 2), c, 'rust', ...at); else box(r(0.3, 1.3), r(0.03, 0.35), r(0.3, 0.9), c, 'rust', ...at); } }
+    // Druh, poloha na snímku (12 bodů na metr od 140, 150), úhel osy ve stupních, barva, délka
+    const RED = 0xa8261f, BLUE = 0x2c5aa8, WH = 0xdcdcd6, NAVY = 0x25384a, SIL = 0x98a4aa;
+    const YARD = [['dodavka', 551, 760, -45, WH, 5.4], ['auto', 614, 752, -20, 0x7f93a3], ['auto', 599, 780, -20, 0xd07a1c, 4], ['auto', 604, 806, -20, SIL, 4.3], ['nakladak', 682, 665, 95, RED, 8.6, 0xa39d90], ['dodavka', 668, 762, 100, BLUE, 5.8], ['nakladak', 645, 852, 105, RED, 10, 0xb0493a], ['dodavka', 736, 760, 90, 0xa8705c, 4.8], ['auto', 792, 752, 90, NAVY], ['dodavka', 818, 757, 92, WH, 5.6], ['auto', 790, 805, 92, 0x2e4c60], ['auto', 813, 826, 88, WH, 4.8], ['auto', 785, 856, 88, RED], ['vlek', 805, 665, 105, 0xa79a90, 4], ['nakladak', 838, 685, 92, 0xc7622a, 5.6, 0xb5562a, true], ['auto', 915, 680, -50, WH, 3.4],
+      ['karavan', 316, 1088, 0, WH, 5.2], ['karavan', 249, 1090, 180, 0xd6cba6, 3.4], ['dodavka', 329, 1032, 3, 0x34609c, 4.8], ['nakladak', 385, 1088, 180, 0x4f93a6, 5.4, 0xb0a490, true], ['auto', 400, 1135, 0, 0x9c2030, 4.7], ['auto', 461, 1095, -35, WH], ['auto', 509, 1067, -38, WH, 4], ['nakladak', 545, 1127, 0, 0xbf5a2c, 8.4, 0x8d8a82, true], ['karavan', 631, 1113, -10, WH, 3.4], ['dodavka', 635, 1163, 15, RED, 4.2], ['auto', 536, 1177, 3, 0xe3c21c, 4.4], ['karavan', 445, 1178, 0, 0xcabf9c, 2.9], ['auto', 299, 1182, 90, WH, 3.6], ['auto', 481, 948, 38, WH, 4.2], ['karavan', 571, 930, 110, WH, 3.6], ['vlek', 397, 1018, -20, 0x7d5a48, 5], ['vlek', 442, 1003, 65, 0x6d4c3e, 3.8], ['srot', 352, 972, 30, 0, 3], ['srot', 392, 938, 30, 0, 4.4], ['srot', 420, 962, 70, 0, 3], ['srot', 475, 885, 60, 0, 4.5], ['auto', 634, 968, 100, 0x7a3528, 4], ['prkna', 650, 941, 0, 0, 3.4], ['prkna', 695, 930, -8, 0, 4], ['srot', 666, 978, 110, 0, 4.4], ['karavan', 807, 1013, -50, 0xc9cdca, 2.8], ['srot', 920, 1037, -35, 0, 3.6],
+      ['dodavka', 1081, 740, 95, WH, 4.7], ['auto', 1107, 775, 100, SIL], ['kontejner', 1168, 738, 100, 0xa79a55, 5], ['kontejner', 1203, 748, 100, 0x9c8f58, 5], ['nakladak', 1160, 490, 95, 0x4a86b8, 5.8, 0xb59a72], ['auto', 1175, 328, 70, 0xc3d2da, 4], ['auto', 1155, 388, 100, 0x6a1c26, 3.8], ['bagr', 1005, 632, 25, 0xc2ab7c], ['dodavka', 1192, 612, 5, WH, 4.4], ['srot', 837, 525, -8, 0, 5.5], ['srot', 912, 527, 30, 0, 2.8], ['srot', 1056, 945, 60, 0, 6.5], ['srot', 905, 850, 100, 0, 5], ['srot', 885, 722, 100, 0, 3.4], ['srot', 660, 690, 100, 0, 5], ['srot', 720, 520, 90, 0, 4], ['srot', 1095, 1112, 0, 0, 3.4],
+      ['karavan', 40, 1190, 4, 0x9a9488, 4], ['vlek', 125, 1184, 0, 0x8f877a, 3.6], ['srot', 172, 1178, 0, 0, 3.6], ['vlek', 215, 1177, 5, 0x8b8276, 3.6], ['srot', 262, 1181, 40, 0, 3.6]];
+    const blocks = [];
+    for (const [k, px, py, deg, c, L, ...more] of YARD) { const x = 140 + px / 12, z = 150 + py / 12, a = deg * Math.PI / 180; place(x, z, a, k === 'auto' ? 0.05 : 0.025); K[k](c, L, ...more); const l = (L || 4.2) / 2; if (k !== 'prkna') blocks.push({ x, z, c: Math.cos(a), s: Math.sin(a), l: l + 0.15, w: { auto: 0.9, srot: l * 0.6 }[k] || 1.2, h: { auto: 1.4, srot: 0.8, vlek: 1.3 }[k] || 2.4 }); }
+    // Pneumatiky a drobnosti kolem domu
+    const tyre = new T.TorusGeometry(0.24, 0.09, 6, 14).rotateX(Math.PI / 2), drum = new T.CylinderGeometry(0.29, 0.29, 0.88, 14);
+    const tyres = (x, z, n, w) => { for (let i = 0; i < n; i++) { const a = r(0, 6.3), d = w * Math.sqrt(rnd()); place(x + Math.cos(a) * d, z + Math.sin(a) * d, 0, 0); put(tyre, pick([0x1d1e1f, 0x26272a]), 'plain', 0, 0.09 + ((1 - d / w) * 3 | 0) * 0.17, 0, r(-0.15, 0.15), 0, r(-0.15, 0.15)); } };
+    tyres(212.5, 222, 26, 1.5); tyres(198, 229, 16, 1.2); tyres(231, 231.5, 18, 1.4);
+    for (let i = 0; i < 26; i++) { place(r(188, 236), r(204, 246), r(0, 3), 0.08); const c = pick([0x2d5f8c, 0x8a3a22, 0x6b6f6c, 0x3d5b3c]); if (rnd() < 0.5) put(drum, c, 'rust', 0, 0.44, 0); else put(drum, c, 'rust', 0, 0.29, 0, 0, 0, 1.57); }
+
+    // ---------- Skládka ---------- jen hlína, štěrk a písek: haldy jsou v terénu (krajina.js), tady jsou kamínky a hroudy na nich
+    const chunk = [0, 1, 2].map((k) => { const g = new T.IcosahedronGeometry(0.5, 0), P = g.attributes.position, seen = {}; for (let i = 0; i < P.count; i++) { const key = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => v.toFixed(2)).join(), f = seen[key] ||= r(0.65, 1.2); P.setXYZ(i, P.getX(i) * f * (1 + k * 0.35), P.getY(i) * f * 0.75, P.getZ(i) * f); } g.computeVertexNormals(); return g; });
+    const spread = (x, z, rx, rz, n, cols, a, b) => { for (let i = 0; i < n; i++) { const t = r(0, 6.3), d = Math.sqrt(rnd()), s = a + (b - a) * rnd() ** 3; place(x + Math.cos(t) * d * rx, z + Math.sin(t) * d * rz, r(0, 6.3), 0.2); put(chunk[i % 3].clone().scale(s, s, s), pick(cols), 'plain', 0, s * 0.12, 0, r(0, 3), r(0, 3), 0); } };
+    const GRAVEL = [0x9a9a96, 0x86878a, 0xaaa79e, 0x77797b], SOIL = [0x7a5a42, 0x6b4e3a, 0x866650], SAND = [0xcdbf9f, 0xbfae8c];
+    spread(30, -106, 5.5, 5, 420, GRAVEL, 0.06, 0.22); spread(36.8, -114, 3, 2.6, 160, GRAVEL, 0.06, 0.2); spread(52, -118, 6, 5, 220, GRAVEL, 0.06, 0.2);
+    spread(32, -133.7, 5, 4.5, 150, SOIL, 0.08, 0.38); spread(74, -140, 8, 6, 220, SOIL, 0.08, 0.4); spread(51.5, -142, 6, 4, 140, SOIL, 0.08, 0.35); spread(82.5, -129, 5, 4.5, 110, SOIL, 0.08, 0.35);
+    spread(26, -138.5, 5, 4, 70, SAND, 0.05, 0.16); spread(79, -115, 7, 11, 130, SAND, 0.05, 0.18);
+
+    // Vybledlý lak: jemná špína, měkké mapy rzi s oprýskaným okrajem a stékance
+    const u0 = (a) => Math.sin(a * 7) * 0.6;
+    const tex = KRAJINA.texOf(KRAJINA.canvas(512, 512, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512); const wrap = (f) => { for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { g.save(); g.translate(dx, dy); f(); g.restore(); } };
+      for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(${rnd() < 0.6 ? '70,60,50' : '255,255,255'},${r(0.04, 0.16)})`; g.fillRect(rnd() * 512, rnd() * 512, r(1, 5), r(1, 5)); }
+      for (let i = 0; i < 13; i++) { const x = rnd() * 512, y = rnd() * 512, W0 = r(14, 60), c = pick(['120,66,36', '98,54,32', '142,86,50']); // mapa z mnoha malých skvrn, dole stéká
+        const bits = Array.from({ length: 90 }, () => { const u = r(-1, 1) * rnd(), v = r(-1, 1) * rnd(); return [x + u * W0, y + v * W0 * 0.45, r(1.5, 7) * (1.1 - Math.abs(u)), r(0.08, 0.3), rnd() < 0.16 ? r(12, 55) : 0]; });
+        wrap(() => { for (const [a, b, q, o, run] of bits) { g.fillStyle = `rgba(${c},${o})`; g.beginPath(); g.ellipse(a, b, q * 1.5, q, u0(a), 0, 7); g.fill(); if (run) { const l = g.createLinearGradient(0, b, 0, b + run); l.addColorStop(0, `rgba(${c},.35)`); l.addColorStop(1, `rgba(${c},0)`); g.fillStyle = l; g.fillRect(a, b, 2.5, run); } } }); } }), true, true);
+    for (const [k, m] of [['rust', new T.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.75, side: T.DoubleSide, envMapIntensity: 0.6 })], ['plain', new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide, envMapIntensity: 0.6 })]]) { const b = buf[k], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; scene.add(o); }
+
+    // Do vraků se naráží pěšky i s letadlem
+    const was = W.hitBuild; W.hitBuild = (p) => { const hit = was(p); if (hit || p.x < 135 || p.x > 245 || p.z < 170 || p.z > 252) return hit; const y = p.y === 0.5 ? 0.5 : p.y - H(p.x, p.z); // chůze posílá výšku 0,5 m nad zemí
+      return blocks.some((b) => { const dx = p.x - b.x, dz = p.z - b.z; return y < b.h && Math.abs(dx * b.c + dz * b.s) < b.l && Math.abs(-dx * b.s + dz * b.c) < b.w; }) ? 'vrak' : null; };
+    A.count = YARD.length;
+  };
+  window.SKLADKA = A;
 })();
 
 </script>
@@ -5783,6 +5876,9 @@ window.PODKLADY = {
     P.grab = (at) => { root.updateMatrixWorld(true); const q = body.worldToLocal(tip.copy(at)), S = P.armR.a.position; v1.copy(q).sub(S); const L = v1.length(); w.copy(q).addScaledVector(v1.normalize(), -0.105); if (L > 0.72) return; reach(P.armR, w.clone()); P.armR.h.quaternion.identity(); P.armR.curl(1.0, 1.2); P.armR.th.rotation.set(0.1, 0, -0.9); };
     // Pózy
     const clamp01 = (x) => Math.max(0, Math.min(1, x));
+    // Dlaň sevřená kolem tyče v bodě at; dir je směr tyče na straně palce
+    P.grip = (at, dir) => { root.updateMatrixWorld(true); body.getWorldQuaternion(qh).invert(); const n = v1.copy(dir).applyQuaternion(qh).normalize().clone(), y = new T.Vector3(0.4, 0, 0.92); y.addScaledVector(n, -y.dot(n)).normalize(); const z = n.negate(), q = new T.Quaternion().setFromRotationMatrix(bm.makeBasis(new T.Vector3().crossVectors(y, z), y, z)), k = new T.Vector3(-0.024, -0.088, 0).applyQuaternion(q);
+      reach(P.armR, body.worldToLocal(tip.copy(at)).sub(k).clone(), q); P.armR.curl(1.45, 1.5); P.armR.th.rotation.set(0.35, 0, -1.0); };
     P.pose = (name, t = 0, look = 0) => {
       const s = (l, x, z, bx = 0) => { l.a.rotation.set(x, 0, z); l.b.rotation.set(bx, 0, 0); if (l.rest) l.rest(); }; txAt(0, 0.2, -0.31);
       body.rotation.set(0, 0, 0); s(P.legL, 0, -0.05); s(P.legR, 0, 0.05); head.rotation.set(0, 0, 0); P.root.position.y = 0;
@@ -5800,6 +5896,7 @@ window.PODKLADY = {
       if (name === 'pivot') { const h = Math.sin(Math.PI * clamp01(look)); s(P.legL, 0.05, 0.1, -0.12); s(P.legR, -0.35 - 0.2 * h, 0.28 + 0.3 * h, -0.5 - 0.6 * h); s(P.armL, 0.35, -1.0, 0.5); s(P.armR, 0, 1.6); body.rotation.set(-0.05, 0, 0.16); txAt(-0.2, 0.22, -0.27, -0.5, 0.4, 0.15); }
       if (name === 'catch') { s(P.armL, 0.5, 0.35, 1.0); s(P.armR, 2.5, 0.1); head.rotation.x = 0.4; }
       if (name === 'idle') { s(P.armL, 0.7, 0.2, 1.3); s(P.armR, Math.sin(t * 1.3) * 0.06, 0.12, 0.15); head.rotation.x = look; }
+      if (name === 'show') { s(P.armL, Math.sin(t * 1.3) * 0.05, -0.14, 0.22); head.rotation.y = Math.sin(t * 0.5) * 0.12; }
       if (name === 'point') { s(P.armR, 1.5 + look + Math.sin(t * 14) * 0.07, 0); s(P.armL, 0.7, 0.2, 1.3); head.rotation.x = look; }
       if (name === 'yell') { s(P.armL, 2.6, -0.35, 0.6 + Math.sin(t * 11) * 0.3); s(P.armR, 2.6, 0.35, 0.6 - Math.sin(t * 11) * 0.3); head.rotation.x = look; }
       if (P.tx.visible) { hold(P.armL); if (name === 'fly') hold(P.armR); }
@@ -5839,7 +5936,7 @@ KRAJINA.load().then(function () {
   renderer.setPixelRatio(hq ? Math.min(devicePixelRatio, 2) : 1);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(55, 1, 0.15, 9000);
-  const W = KRAJINA.make(scene, renderer, hq); AREAL.make(scene, W);
+  const W = KRAJINA.make(scene, renderer, hq); AREAL.make(scene, W); SKLADKA.make(scene, W);
   const plane = MODELS.makePlane(), wreck = MODELS.makeWreck(scene, plane); scene.add(plane);
   const pilot = MODELS.makePerson({ shirt: 0xf3f4f2, shorts: 0x2d3440, cap: 0xff4a1c, glasses: true });
   const coach = MODELS.makePerson({ shirt: 0x3f5877, shorts: 0x6f6650, cap: 0x17181b, glasses: true, watch: true, vest: 0xffd21f });
@@ -6048,9 +6145,9 @@ KRAJINA.load().then(function () {
     if (coachWalk) { const s = Math.min(L, dt * (L > 8 ? 5.5 : 2.6)); const q = V(COACH.x + dx / L * s, 0, COACH.z + dz / L * s); if (L > 25 || W.canWalk(COACH, q)) { COACH.x = q.x; COACH.z = q.z; } else coachWalk = 0; coachDir = Math.atan2(dx, -dz); }
   }
   function release() {
-    const late = st - SPIN, power = late < 0 ? Math.pow(clamp(st / SPIN, 0.15, 1), 1.25) : 1 - late * 0.9;
+    const late = st - SPIN, power = F3K.throwPower(late, SPIN);
     const h = aim + clamp(-late * 2.4, -0.6, 0.6); // brzy = doprava, pozdě = doleva
-    base = gy(pos); g.launch(V(pos.x + Math.cos(aim) * 1.5, base + 1.5, pos.z + Math.sin(aim) * 1.5), h, power * (1 + 0.12 * (1 - smooth((Math.abs(late) - 0.015) / 0.06))), air);
+    base = gy(pos); g.launch(V(pos.x + Math.cos(aim) * 1.5, base + 1.5, pos.z + Math.sin(aim) * 1.5), h, power, air);
     g.flap = 0; flight = maxH = varioS = tail = liftS = gustS = 0; tr.reset(); fig.reset(); figs = { premet: 0, vykrut: 0 }; trail.pts.length = 0; pushOk = false; setState('air'); blip(520, 0.35, 'sawtooth', 0.12);
     const into = Math.cos(h - air.from), windy = air.U > 1.5;
     if (late < -0.22) say('hodBrzo'); else if (late > 0.16) say('hodPozde');
@@ -6059,9 +6156,9 @@ KRAJINA.load().then(function () {
   function finish(kind) {
     const d = Math.hypot(g.p.x - pos.x, g.p.z - pos.z), on = W.onField(g.p.x, g.p.z); downKind = kind; running = false; afoot = armed = false; setState('down');
     // Náraz do země, stromu nebo boudy letadlo rozbije, síť jen v rychlosti
-    broken = kind === 'crash' || ((kind === 'tree' || kind === 'build' || kind === 'citigo') && g.speed > 4.5) || (kind === 'net' && g.speed > 9);
+    broken = kind === 'crash' || ((kind === 'tree' || kind === 'build' || kind === 'citigo' || kind === 'vrak') && g.speed > 4.5) || (kind === 'net' && g.speed > 9);
     if (broken) { setPlane(); wreck.burst(plane.position, plane.quaternion, g.v, kind === 'crash' ? 0.35 : -0.12, W.h); [190, 120, 260, 80].forEach((q, i) => setTimeout(() => blip(q, 0.12, 'sawtooth', 0.22), i * 55)); }
-    const END = { catch: ['Do ruky!', 'chyceno'], tree: ['Na stromě', 'strom'], crash: ['Rozbitý!', 'naraz'], water: ['V rybníku', 'rybnik'], net: ['V síti', 'sit'], build: ['V boudě', 'bouda'], citigo: ['V Citigu', 'citigo'] };
+    const END = { catch: ['Do ruky!', 'chyceno'], tree: ['Na stromě', 'strom'], crash: ['Rozbitý!', 'naraz'], water: ['V rybníku', 'rybnik'], net: ['V síti', 'sit'], build: ['V boudě', 'bouda'], vrak: ['Mezi vraky', 'naraz'], citigo: ['V Citigu', 'citigo'] };
     const [title, line0] = END[kind] || (on ? ['Přistání', d > 60 ? 'daleko' : 'pristani'] : ['V poli', 'daleko']);
     if (kind === 'catch') { best.catches++; blip(900, 0.12, 'square', 0.12); } else if (kind !== 'land') blip(110, 0.4, 'square', 0.3);
     const rec = [];
@@ -6106,7 +6203,7 @@ KRAJINA.load().then(function () {
       const p = g.p, min = Math.floor(flight / 60); flight += 1 / 240; if (Math.floor(flight / 60) > min && g.mode === 'fly') { const k = min === 0 ? 'cas1' : min === 1 ? 'cas2' : min === 2 ? 'cas3' : 'cas'; say(k); } if (p.y - base > maxH) maxH = p.y - base;
       if (p.y < gy(p) + 0.07) return finish(W.inWater(p.x, p.z) ? 'water' : g.v.y < -3.2 || g.speed > 12 ? 'crash' : 'land');
       if (g.t > 1 && W.hitNet(was, p)) return finish('net');
-      const hit = g.t > 1 && W.hitBuild(p); if (hit) return finish(hit === 'citigo' ? 'citigo' : 'build');
+      const hit = g.t > 1 && W.hitBuild(p); if (hit) return finish(hit === 'citigo' || hit === 'vrak' ? hit : 'build');
       if (g.t > 1 && W.treeAt(p)) return finish('tree');
       if (g.mode === 'fly' && g.t > 5 && p.y - gy(pos) < 2.5 && g.speed < 11 && Math.hypot(p.x - pos.x, p.z - pos.z) < 1.5) return finish('catch');
     }
@@ -6155,9 +6252,9 @@ KRAJINA.load().then(function () {
   function setPlane() {
     plane.visible = !(broken && (state === 'down' || state === 'fetch'));
     const P = plane.position, R = plane.rotation, y0 = gy(pos);
-    if (state === 'menu') { // trenér ho drží za trup, shora je vidět celé křídlo
-      const m = menuSpot(4.3, 0.7), a = Math.atan2(m.x - MENU.x, m.z - MENU.z), f = new T.Vector3(-Math.sin(a), 0, -Math.cos(a)), r = new T.Vector3(Math.cos(a), 0, -Math.sin(a)), n = r.clone().multiplyScalar(Math.cos(0.3)).add(tmp.set(0, Math.sin(0.3), 0));
-      mtx.makeBasis(new T.Vector3().crossVectors(n, f), f, n.clone().negate()); plane.quaternion.setFromRotationMatrix(mtx); P.set(m.x, gy(m) + 1.2 + Math.sin(t * 1.3) * 0.006, m.z).addScaledVector(r, 0.5).addScaledVector(f, 0.36); }
+    if (state === 'menu') { // trenér ho drží čumákem nahoru za nosník hned za křídlem
+      const m = menuSpot(4.3, 0.7), a = Math.atan2(m.x - MENU.x, m.z - MENU.z), f = new T.Vector3(-Math.sin(a), 0, -Math.cos(a)), r = new T.Vector3(Math.cos(a), 0, -Math.sin(a)), n = r.clone().multiplyScalar(Math.sin(0.16)).add(tmp.set(0, Math.cos(0.16), 0));
+      mtx.makeBasis(new T.Vector3().crossVectors(n, f), f, n.clone().negate()); plane.quaternion.setFromRotationMatrix(mtx); P.set(m.x, gy(m) + 1.0 + Math.sin(t * 1.3) * 0.005, m.z).addScaledVector(r, 0.3).addScaledVector(f, 0.36).addScaledVector(n, 0.17); }
     else if (state === 'aim') { const b = aim - 0.1; P.set(pos.x + Math.cos(b) * 1.5, y0 + 1.22 + Math.abs(Math.sin(Math.PI * walkN)) * 0.03 * walkA, pos.z + Math.sin(b) * 1.5); R.set(0, -aim, -0.12); }
     else if (state === 'spin') { const a = smooth(st / RUN), b = smooth((st - RUN) / (SPIN - RUN)), y = spinYaw() - 0.1 + a * 0.4 - b * 0.3; P.set(pos.x + Math.cos(y) * 1.53, y0 + 1.22 + 0.06 * a + 0.16 * b, pos.z + Math.sin(y) * 1.53); R.set(0.1 * b, -y, -0.12 + 0.18 * b); }
     else if (state === 'fetch') { R.set(0, 0, 0); }
@@ -6185,7 +6282,7 @@ KRAJINA.load().then(function () {
     else { pilot.pose('fly', t, clamp(el, -0.3, 1)); R.y = -Math.atan2(p.x - pos.x, -(p.z - pos.z)); }
     pilot.root.position.y += gy(pos); if (state === 'aim' || state === 'spin') { plane.updateMatrixWorld(true); pilot.grab(plane.localToWorld(tmp.copy(plane.userData.peg))); } else if (state === 'down' && downKind === 'catch') pilot.grab(tmp.copy(p)); const q = coach.root.position, C = coach.root.rotation;
     coach.root.visible = cfg.coach;
-    if (state === 'menu') { const m = menuSpot(4.3, 0.7), talks = Math.sin(t * 0.4) > 0.5; q.set(m.x, gy(m), m.z); C.y = Math.atan2(q.x - MENU.x, q.z - MENU.z); const who = cfg.coach ? coach : pilot; who.root.position.copy(q); who.root.rotation.y = C.y; pilot.tx.visible = false; who.pose('idle', t, 0); plane.updateMatrixWorld(true); who.grab(plane.localToWorld(tmp.set(0, -0.02, 0.06))); /* bez trenéra drží letadlo pilot */ coach.mouth.scale.y = talks ? 0.35 + Math.abs(Math.sin(t * 15)) * 0.8 : 0.15; return; }
+    if (state === 'menu') { const m = menuSpot(4.3, 0.7), talks = Math.sin(t * 0.4) > 0.5; q.set(m.x, gy(m), m.z); C.y = Math.atan2(q.x - MENU.x, q.z - MENU.z); const who = cfg.coach ? coach : pilot; who.root.position.copy(q); who.root.rotation.y = C.y; pilot.tx.visible = false; who.pose('show', t); plane.updateMatrixWorld(true); who.grip(plane.localToWorld(tmp.set(0, 0.004, 0.17)), new T.Vector3(0, 0, -1).applyQuaternion(plane.quaternion)); /* bez trenéra drží letadlo pilot */ coach.mouth.scale.y = talks ? 0.35 + Math.abs(Math.sin(t * 15)) * 0.8 : 0.15; return; }
     q.set(COACH.x, 0, COACH.z); const th = moodT > 0 && mood === 'point' && flying ? situation().thermal : null, x = th ? th.x : p.x, z = th ? th.z : p.z;
     C.y = -Math.atan2(x - q.x, -(z - q.z)); if (coachWalk) { coach.pose('run', t * 0.7); C.y = -coachDir; } else coach.pose(moodT > 0 ? mood : 'idle', t, th ? 0.6 : clamp(el, -0.2, 1));
     // Do pohledu pilota nikdy nevleze

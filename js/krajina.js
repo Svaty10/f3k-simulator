@@ -8,7 +8,10 @@
   // ---------- Výška terénu ----------
   // Valy severně od letiště ve výškopisu nejsou (navezli je později), tvar je podle ortofota: x1, z1, x2, z2, poloměr, výška
   const MOUNDS = [[-183, -93, -124, -121, 8, 2.6], [-107, -146, -72, -173, 8, 2.8], [-66, -184, -38, -205, 8, 2.8], [-179, -224, -162, -199, 7, 2.2], [-298, -192, -277, -153, 8, 2.4], [-269, -139, -269, -105, 7, 2.2], [-306, -388, -332, -331, 7, 2], [-227, -506, -227, -505, 15, 2.4], [-149, -644, -110, -598, 8, 2.2], [-90, -587, -57, -547, 7, 2]];
-  const mound = (x, z) => { let m = 0; for (const [a, b, c, d, r, h] of MOUNDS) { const ux = c - a, uz = d - b, u = clamp01(((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz)), q = Math.hypot(a + ux * u - x, b + uz * u - z) / r; if (q < 1) m = Math.max(m, h * smooth((1 - q) * 1.25) * (0.88 + 0.12 * Math.sin(x * 0.31 + z * 0.23))); } return m; };
+  // Haldy na skládce u cesty, bez zarostlého porostu
+  const HEAPS = [[75, -123.3, 83.5, -106.7, 6.5, 2.3], [24, -137.5, 28.5, -139.5, 5, 1.8], [30, -134, 34.5, -133.5, 4.5, 1.6], [37, -136.5, 40, -135, 4, 1.3], [48, -142, 55, -142, 4, 1.5], [29, -106.5, 31, -105, 5, 1.7], [36.5, -114.2, 37, -114, 2.8, 1], [35.5, -124.5, 39.5, -129.5, 2.4, 0.9], [43, -120, 54, -129, 3.6, 1.3], [70, -143, 77, -137, 6, 1.9], [80, -131, 85, -127, 4.5, 1.4], [48, -115, 56, -121, 5, 1.2]];
+  const bump = (list, x, z) => { let m = 0; for (const [a, b, c, d, r, h] of list) { const ux = c - a, uz = d - b, u = clamp01(((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz)), q = Math.hypot(a + ux * u - x, b + uz * u - z) / r; if (q < 1) m = Math.max(m, h * smooth((1 - q) * 1.25) * (0.88 + 0.12 * Math.sin(x * 0.31 + z * 0.23))); } return m; };
+  const mound = (x, z) => bump(MOUNDS, x, z), heap = (x, z) => bump(HEAPS, x, z);
   const M = 321;
   // dem: 321 × 321 bodů na 2,56 km, wide: 385 × 385 bodů na 6,1 km, obojí v cm od výšky letiště.
   // Až za okrajem širšího výřezu se krajina zrcadlí a zvedá do kopců.
@@ -22,7 +25,7 @@
       const q = Math.max(Math.abs(x), Math.abs(z)), e = smooth((q - 1100) / 160); let h = e < 1 ? A(x, z) * (1 - e) : 0; if (e > 0) h += Z(x, z) * e;
       const o = Math.max(Math.abs(x - 6) - 50, Math.abs(z) - 95); if (o < 45) h *= smooth(o / 45); // plocha letiště je rovná
       const far = clamp01((q - 3100) / 2900); if (far) h += far * (70 + 38 * Math.sin(x * 0.0013 + 1) + 30 * Math.cos(z * 0.0017));
-      return h + (Math.abs(x) < 360 ? mound(x, z) : 0);
+      return h + (Math.abs(x) < 360 ? mound(x, z) + (x > 15 && x < 95 && z < -95 && z > -150 ? heap(x, z) : 0) : 0);
     };
   };
   if (typeof document === 'undefined') { root.KRAJINA = K; return; }
@@ -108,8 +111,8 @@
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx[k++] = a; idx[k++] = b; idx[k++] = a + 1; idx[k++] = b; idx[k++] = b + 1; idx[k++] = a + 1; }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(new T.BufferAttribute(idx, 1)); g.computeVertexNormals(); const o = new T.Mesh(g, groundMat); o.receiveShadow = true; o.frustumCulled = false; scene.add(o); }
     // Valy mají vlastní hustší síť, aby nebyly hranaté
-    for (const [a, b, cc, d, r] of MOUNDS) { const L = Math.hypot(cc - a, d - b) || 1, ux = (cc - a) / L, uz = (d - b) / L, nu = Math.ceil((L + 2 * r + 2) / 1.2), nv = Math.ceil((2 * r + 2) / 1.2), g = new T.PlaneGeometry(1, 1, nu, nv), q = g.attributes.position;
-      for (let i = 0; i < q.count; i++) { const s = (q.getX(i) + 0.5) * (L + 2 * r + 2) - r - 1, t = q.getY(i) * (2 * r + 2), x = a + ux * s + uz * t, z = b + uz * s - ux * t; q.setXYZ(i, x, H(x, z) + (mound(x, z) > 0.05 ? 0.06 : -0.35), z); }
+    for (const [a, b, cc, d, r] of [...MOUNDS, ...HEAPS]) { const L = Math.hypot(cc - a, d - b) || 1, ux = (cc - a) / L, uz = (d - b) / L, nu = Math.ceil((L + 2 * r + 2) / 1.2), nv = Math.ceil((2 * r + 2) / 1.2), g = new T.PlaneGeometry(1, 1, nu, nv), q = g.attributes.position;
+      for (let i = 0; i < q.count; i++) { const s = (q.getX(i) + 0.5) * (L + 2 * r + 2) - r - 1, t = q.getY(i) * (2 * r + 2), x = a + ux * s + uz * t, z = b + uz * s - ux * t; q.setXYZ(i, x, H(x, z) + (mound(x, z) + heap(x, z) > 0.05 ? 0.06 : -0.35), z); }
       g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; g.computeVertexNormals(); } const o = new T.Mesh(g, groundMat); o.receiveShadow = true; scene.add(o); }
     // Voda
     const wm = mat(0x2f443f, { roughness: 0.07, metalness: 0.1, envMapIntensity: 1.5 });
@@ -211,7 +214,7 @@
     { const N = high ? 5200 : 1400, g = new T.BufferGeometry(), p = [], u = [], n = [], ix = []; for (let i = 0; i < 3; i++) { const a = i * 1.047, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5, b = i * 4; p.push(-x, 0, -z, x, 0, z, x, 0.62, z, -x, 0.62, -z); u.push(0, 0, 1, 0, 1, 1, 0, 1); for (let k = 0; k < 4; k++) n.push(0, 1, 0); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); }
       g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setIndex(ix);
       const cut = cutout('trs'), tt = tex(canvas(512, 256, (q) => { q.drawImage(cut, 210, 0, 300, 100, 0, 20, 512, 236); })), o = new T.InstancedMesh(g, swayMat({ map: tt, alphaTest: 0.3 }, 0.12), N), fl = new T.InstancedMesh(new T.IcosahedronGeometry(0.03, 0), mat(0xffffff), N); let k = 0, f = 0;
-      for (let i = 0; i < 90000 && k < N; i++) { const x = (rnd() - 0.5) * 380, z = (rnd() - 0.5) * 390, d = roadD(x, z), md = mound(x, z); if (W.onField(x, z) || d < 3.6 || (d > 9 && md < 0.3) || W.inWater(x, z)) continue; const s = 0.45 + rnd() * 0.75, y = H(x, z) - 0.03; m4.compose(v1.set(x, y, z), qu.setFromEuler(e.set(0, rnd() * 6, 0)), v2.set(s, s * (0.8 + rnd() * 0.6), s)); o.setMatrixAt(k, m4); o.setColorAt(k++, c.setHSL(0.17 + rnd() * 0.07, 0.3, 0.55 + rnd() * 0.25).multiplyScalar(2));
+      for (let i = 0; i < 90000 && k < N; i++) { const x = (rnd() - 0.5) * 380, z = (rnd() - 0.5) * 390, d = roadD(x, z), md = mound(x, z); if (W.onField(x, z) || d < 3.6 || (d > 9 && md < 0.3) || heap(x, z) > 0.05 || (z > -141 && z < -92 && x > 3 + (z + 160) * 0.35 && x < 90) || W.inWater(x, z)) continue; const s = 0.45 + rnd() * 0.75, y = H(x, z) - 0.03; m4.compose(v1.set(x, y, z), qu.setFromEuler(e.set(0, rnd() * 6, 0)), v2.set(s, s * (0.8 + rnd() * 0.6), s)); o.setMatrixAt(k, m4); o.setColorAt(k++, c.setHSL(0.17 + rnd() * 0.07, 0.3, 0.55 + rnd() * 0.25).multiplyScalar(2));
         if (rnd() < 0.22) { fl.setMatrixAt(f, m4.compose(v1.set(x + 0.1, y + 0.36 * s, z), qu, v2.set(1, 0.6, 1))); fl.setColorAt(f++, c.setHex([0xd8261c, 0xf4f1e6, 0xf2c924, 0x6a7fd6][(rnd() * 4) | 0])); } }
       o.count = k; fl.count = f; o.frustumCulled = fl.frustumCulled = false; o.receiveShadow = true; scene.add(o, fl); }
 
@@ -226,7 +229,7 @@
       const WC = [0xe9dfc8, 0xe6e2da, 0xd9c7a2, 0xcfd3cf, 0xf0ece2].map((h) => new T.Color(h)), RC = [0x9c4a30, 0x84402f, 0x6f6a66, 0xa4553a, 0x7a4636].map((h) => new T.Color(h)), GREY = [0x8d8f8e, 0xa3a5a2, 0x77797a].map((h) => new T.Color(h)), pick = (l) => l[(rnd() * l.length) | 0];
       const list = []; for (let k = 0; k < D.length;) { const p = [], n = D[k++], h = D[k++] / 10; for (let i = 0; i < n; i++, k += 2) p.push([D[k] / 10, D[k + 1] / 10]); list.push({ p, h }); }
       for (const h of B.house) { const [x, z] = h.p[0]; if (Math.abs(x) < HALF && Math.abs(z) < HALF && Math.hypot(x, z) > 60) list.push(h); }
-      for (const { p, h: hh } of list) { const q0 = p[0], q1 = p[p.length - 1], P0 = q0[0] === q1[0] && q0[1] === q1[1] ? p.slice(0, -1) : p, n = P0.length;
+      for (const { p, h: h0 } of list) { const hh = Math.max(2.8, h0); const q0 = p[0], q1 = p[p.length - 1], P0 = q0[0] === q1[0] && q0[1] === q1[1] ? p.slice(0, -1) : p, n = P0.length;
         let y = 1e9; for (const [a, b] of P0) y = Math.min(y, H(a, b)); const v2 = P0.map(([a, b]) => new T.Vector2(a, b)), S = Math.abs(T.ShapeUtils.area(v2)), f = frame(P0), big = S > 420 || !f || S < f.S * 0.62, eave = big ? hh : hh * 0.62, top = y + eave, wc = pick(WC); let run = 0;
         for (let i = 0; i < n; i++) { const [a, b] = P0[i], [q, r] = P0[(i + 1) % n], L = Math.hypot(q - a, r - b); quad(wl, wc, [a, y - 1.5, b, run, -1.5], [q, y - 1.5, r, run + L, -1.5], [q, top, r, run + L, eave], [a, top, b, run, eave]); run += L; }
         if (big) { const col = pick(GREY); for (const t of T.ShapeUtils.triangulateShape(v2, [])) tri(rf, col, ...t.map((i) => [P0[i][0], top, P0[i][1], 0.02, 0.6])); continue; }

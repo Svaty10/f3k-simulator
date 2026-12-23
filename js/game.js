@@ -19,7 +19,7 @@ KRAJINA.load().then(function () {
   renderer.setPixelRatio(hq ? Math.min(devicePixelRatio, 2) : 1);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(55, 1, 0.15, 9000);
-  const W = KRAJINA.make(scene, renderer, hq); AREAL.make(scene, W);
+  const W = KRAJINA.make(scene, renderer, hq); AREAL.make(scene, W); SKLADKA.make(scene, W);
   const plane = MODELS.makePlane(), wreck = MODELS.makeWreck(scene, plane); scene.add(plane);
   const pilot = MODELS.makePerson({ shirt: 0xf3f4f2, shorts: 0x2d3440, cap: 0xff4a1c, glasses: true });
   const coach = MODELS.makePerson({ shirt: 0x3f5877, shorts: 0x6f6650, cap: 0x17181b, glasses: true, watch: true, vest: 0xffd21f });
@@ -228,9 +228,9 @@ KRAJINA.load().then(function () {
     if (coachWalk) { const s = Math.min(L, dt * (L > 8 ? 5.5 : 2.6)); const q = V(COACH.x + dx / L * s, 0, COACH.z + dz / L * s); if (L > 25 || W.canWalk(COACH, q)) { COACH.x = q.x; COACH.z = q.z; } else coachWalk = 0; coachDir = Math.atan2(dx, -dz); }
   }
   function release() {
-    const late = st - SPIN, power = late < 0 ? Math.pow(clamp(st / SPIN, 0.15, 1), 1.25) : 1 - late * 0.9;
+    const late = st - SPIN, power = F3K.throwPower(late, SPIN);
     const h = aim + clamp(-late * 2.4, -0.6, 0.6); // brzy = doprava, pozdě = doleva
-    base = gy(pos); g.launch(V(pos.x + Math.cos(aim) * 1.5, base + 1.5, pos.z + Math.sin(aim) * 1.5), h, power * (1 + 0.12 * (1 - smooth((Math.abs(late) - 0.015) / 0.06))), air);
+    base = gy(pos); g.launch(V(pos.x + Math.cos(aim) * 1.5, base + 1.5, pos.z + Math.sin(aim) * 1.5), h, power, air);
     g.flap = 0; flight = maxH = varioS = tail = liftS = gustS = 0; tr.reset(); fig.reset(); figs = { premet: 0, vykrut: 0 }; trail.pts.length = 0; pushOk = false; setState('air'); blip(520, 0.35, 'sawtooth', 0.12);
     const into = Math.cos(h - air.from), windy = air.U > 1.5;
     if (late < -0.22) say('hodBrzo'); else if (late > 0.16) say('hodPozde');
@@ -239,9 +239,9 @@ KRAJINA.load().then(function () {
   function finish(kind) {
     const d = Math.hypot(g.p.x - pos.x, g.p.z - pos.z), on = W.onField(g.p.x, g.p.z); downKind = kind; running = false; afoot = armed = false; setState('down');
     // Náraz do země, stromu nebo boudy letadlo rozbije, síť jen v rychlosti
-    broken = kind === 'crash' || ((kind === 'tree' || kind === 'build' || kind === 'citigo') && g.speed > 4.5) || (kind === 'net' && g.speed > 9);
+    broken = kind === 'crash' || ((kind === 'tree' || kind === 'build' || kind === 'citigo' || kind === 'vrak') && g.speed > 4.5) || (kind === 'net' && g.speed > 9);
     if (broken) { setPlane(); wreck.burst(plane.position, plane.quaternion, g.v, kind === 'crash' ? 0.35 : -0.12, W.h); [190, 120, 260, 80].forEach((q, i) => setTimeout(() => blip(q, 0.12, 'sawtooth', 0.22), i * 55)); }
-    const END = { catch: ['Do ruky!', 'chyceno'], tree: ['Na stromě', 'strom'], crash: ['Rozbitý!', 'naraz'], water: ['V rybníku', 'rybnik'], net: ['V síti', 'sit'], build: ['V boudě', 'bouda'], citigo: ['V Citigu', 'citigo'] };
+    const END = { catch: ['Do ruky!', 'chyceno'], tree: ['Na stromě', 'strom'], crash: ['Rozbitý!', 'naraz'], water: ['V rybníku', 'rybnik'], net: ['V síti', 'sit'], build: ['V boudě', 'bouda'], vrak: ['Mezi vraky', 'naraz'], citigo: ['V Citigu', 'citigo'] };
     const [title, line0] = END[kind] || (on ? ['Přistání', d > 60 ? 'daleko' : 'pristani'] : ['V poli', 'daleko']);
     if (kind === 'catch') { best.catches++; blip(900, 0.12, 'square', 0.12); } else if (kind !== 'land') blip(110, 0.4, 'square', 0.3);
     const rec = [];
@@ -286,7 +286,7 @@ KRAJINA.load().then(function () {
       const p = g.p, min = Math.floor(flight / 60); flight += 1 / 240; if (Math.floor(flight / 60) > min && g.mode === 'fly') { const k = min === 0 ? 'cas1' : min === 1 ? 'cas2' : min === 2 ? 'cas3' : 'cas'; say(k); } if (p.y - base > maxH) maxH = p.y - base;
       if (p.y < gy(p) + 0.07) return finish(W.inWater(p.x, p.z) ? 'water' : g.v.y < -3.2 || g.speed > 12 ? 'crash' : 'land');
       if (g.t > 1 && W.hitNet(was, p)) return finish('net');
-      const hit = g.t > 1 && W.hitBuild(p); if (hit) return finish(hit === 'citigo' ? 'citigo' : 'build');
+      const hit = g.t > 1 && W.hitBuild(p); if (hit) return finish(hit === 'citigo' || hit === 'vrak' ? hit : 'build');
       if (g.t > 1 && W.treeAt(p)) return finish('tree');
       if (g.mode === 'fly' && g.t > 5 && p.y - gy(pos) < 2.5 && g.speed < 11 && Math.hypot(p.x - pos.x, p.z - pos.z) < 1.5) return finish('catch');
     }
@@ -335,9 +335,9 @@ KRAJINA.load().then(function () {
   function setPlane() {
     plane.visible = !(broken && (state === 'down' || state === 'fetch'));
     const P = plane.position, R = plane.rotation, y0 = gy(pos);
-    if (state === 'menu') { // trenér ho drží za trup, shora je vidět celé křídlo
-      const m = menuSpot(4.3, 0.7), a = Math.atan2(m.x - MENU.x, m.z - MENU.z), f = new T.Vector3(-Math.sin(a), 0, -Math.cos(a)), r = new T.Vector3(Math.cos(a), 0, -Math.sin(a)), n = r.clone().multiplyScalar(Math.cos(0.3)).add(tmp.set(0, Math.sin(0.3), 0));
-      mtx.makeBasis(new T.Vector3().crossVectors(n, f), f, n.clone().negate()); plane.quaternion.setFromRotationMatrix(mtx); P.set(m.x, gy(m) + 1.2 + Math.sin(t * 1.3) * 0.006, m.z).addScaledVector(r, 0.5).addScaledVector(f, 0.36); }
+    if (state === 'menu') { // trenér ho drží čumákem nahoru za nosník hned za křídlem
+      const m = menuSpot(4.3, 0.7), a = Math.atan2(m.x - MENU.x, m.z - MENU.z), f = new T.Vector3(-Math.sin(a), 0, -Math.cos(a)), r = new T.Vector3(Math.cos(a), 0, -Math.sin(a)), n = r.clone().multiplyScalar(Math.sin(0.16)).add(tmp.set(0, Math.cos(0.16), 0));
+      mtx.makeBasis(new T.Vector3().crossVectors(n, f), f, n.clone().negate()); plane.quaternion.setFromRotationMatrix(mtx); P.set(m.x, gy(m) + 1.0 + Math.sin(t * 1.3) * 0.005, m.z).addScaledVector(r, 0.3).addScaledVector(f, 0.36).addScaledVector(n, 0.17); }
     else if (state === 'aim') { const b = aim - 0.1; P.set(pos.x + Math.cos(b) * 1.5, y0 + 1.22 + Math.abs(Math.sin(Math.PI * walkN)) * 0.03 * walkA, pos.z + Math.sin(b) * 1.5); R.set(0, -aim, -0.12); }
     else if (state === 'spin') { const a = smooth(st / RUN), b = smooth((st - RUN) / (SPIN - RUN)), y = spinYaw() - 0.1 + a * 0.4 - b * 0.3; P.set(pos.x + Math.cos(y) * 1.53, y0 + 1.22 + 0.06 * a + 0.16 * b, pos.z + Math.sin(y) * 1.53); R.set(0.1 * b, -y, -0.12 + 0.18 * b); }
     else if (state === 'fetch') { R.set(0, 0, 0); }
@@ -365,7 +365,7 @@ KRAJINA.load().then(function () {
     else { pilot.pose('fly', t, clamp(el, -0.3, 1)); R.y = -Math.atan2(p.x - pos.x, -(p.z - pos.z)); }
     pilot.root.position.y += gy(pos); if (state === 'aim' || state === 'spin') { plane.updateMatrixWorld(true); pilot.grab(plane.localToWorld(tmp.copy(plane.userData.peg))); } else if (state === 'down' && downKind === 'catch') pilot.grab(tmp.copy(p)); const q = coach.root.position, C = coach.root.rotation;
     coach.root.visible = cfg.coach;
-    if (state === 'menu') { const m = menuSpot(4.3, 0.7), talks = Math.sin(t * 0.4) > 0.5; q.set(m.x, gy(m), m.z); C.y = Math.atan2(q.x - MENU.x, q.z - MENU.z); const who = cfg.coach ? coach : pilot; who.root.position.copy(q); who.root.rotation.y = C.y; pilot.tx.visible = false; who.pose('idle', t, 0); plane.updateMatrixWorld(true); who.grab(plane.localToWorld(tmp.set(0, -0.02, 0.06))); /* bez trenéra drží letadlo pilot */ coach.mouth.scale.y = talks ? 0.35 + Math.abs(Math.sin(t * 15)) * 0.8 : 0.15; return; }
+    if (state === 'menu') { const m = menuSpot(4.3, 0.7), talks = Math.sin(t * 0.4) > 0.5; q.set(m.x, gy(m), m.z); C.y = Math.atan2(q.x - MENU.x, q.z - MENU.z); const who = cfg.coach ? coach : pilot; who.root.position.copy(q); who.root.rotation.y = C.y; pilot.tx.visible = false; who.pose('show', t); plane.updateMatrixWorld(true); who.grip(plane.localToWorld(tmp.set(0, 0.004, 0.17)), new T.Vector3(0, 0, -1).applyQuaternion(plane.quaternion)); /* bez trenéra drží letadlo pilot */ coach.mouth.scale.y = talks ? 0.35 + Math.abs(Math.sin(t * 15)) * 0.8 : 0.15; return; }
     q.set(COACH.x, 0, COACH.z); const th = moodT > 0 && mood === 'point' && flying ? situation().thermal : null, x = th ? th.x : p.x, z = th ? th.z : p.z;
     C.y = -Math.atan2(x - q.x, -(z - q.z)); if (coachWalk) { coach.pose('run', t * 0.7); C.y = -coachDir; } else coach.pose(moodT > 0 ? mood : 'idle', t, th ? 0.6 : clamp(el, -0.2, 1));
     // Do pohledu pilota nikdy nevleze

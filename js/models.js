@@ -209,6 +209,9 @@
     P.grab = (at) => { root.updateMatrixWorld(true); const q = body.worldToLocal(tip.copy(at)), S = P.armR.a.position; v1.copy(q).sub(S); const L = v1.length(); w.copy(q).addScaledVector(v1.normalize(), -0.105); if (L > 0.72) return; reach(P.armR, w.clone()); P.armR.h.quaternion.identity(); P.armR.curl(1.0, 1.2); P.armR.th.rotation.set(0.1, 0, -0.9); };
     // Pózy
     const clamp01 = (x) => Math.max(0, Math.min(1, x));
+    // Dlaň sevřená kolem tyče v bodě at; dir je směr tyče na straně palce
+    P.grip = (at, dir) => { root.updateMatrixWorld(true); body.getWorldQuaternion(qh).invert(); const n = v1.copy(dir).applyQuaternion(qh).normalize().clone(), y = new T.Vector3(0.4, 0, 0.92); y.addScaledVector(n, -y.dot(n)).normalize(); const z = n.negate(), q = new T.Quaternion().setFromRotationMatrix(bm.makeBasis(new T.Vector3().crossVectors(y, z), y, z)), k = new T.Vector3(-0.024, -0.088, 0).applyQuaternion(q);
+      reach(P.armR, body.worldToLocal(tip.copy(at)).sub(k).clone(), q); P.armR.curl(1.45, 1.5); P.armR.th.rotation.set(0.35, 0, -1.0); };
     P.pose = (name, t = 0, look = 0) => {
       const s = (l, x, z, bx = 0) => { l.a.rotation.set(x, 0, z); l.b.rotation.set(bx, 0, 0); if (l.rest) l.rest(); }; txAt(0, 0.2, -0.31);
       body.rotation.set(0, 0, 0); s(P.legL, 0, -0.05); s(P.legR, 0, 0.05); head.rotation.set(0, 0, 0); P.root.position.y = 0;
@@ -226,6 +229,7 @@
       if (name === 'pivot') { const h = Math.sin(Math.PI * clamp01(look)); s(P.legL, 0.05, 0.1, -0.12); s(P.legR, -0.35 - 0.2 * h, 0.28 + 0.3 * h, -0.5 - 0.6 * h); s(P.armL, 0.35, -1.0, 0.5); s(P.armR, 0, 1.6); body.rotation.set(-0.05, 0, 0.16); txAt(-0.2, 0.22, -0.27, -0.5, 0.4, 0.15); }
       if (name === 'catch') { s(P.armL, 0.5, 0.35, 1.0); s(P.armR, 2.5, 0.1); head.rotation.x = 0.4; }
       if (name === 'idle') { s(P.armL, 0.7, 0.2, 1.3); s(P.armR, Math.sin(t * 1.3) * 0.06, 0.12, 0.15); head.rotation.x = look; }
+      if (name === 'show') { s(P.armL, Math.sin(t * 1.3) * 0.05, -0.14, 0.22); head.rotation.y = Math.sin(t * 0.5) * 0.12; }
       if (name === 'point') { s(P.armR, 1.5 + look + Math.sin(t * 14) * 0.07, 0); s(P.armL, 0.7, 0.2, 1.3); head.rotation.x = look; }
       if (name === 'yell') { s(P.armL, 2.6, -0.35, 0.6 + Math.sin(t * 11) * 0.3); s(P.armR, 2.6, 0.35, 0.6 - Math.sin(t * 11) * 0.3); head.rotation.x = look; }
       if (P.tx.visible) { hold(P.armL); if (name === 'fly') hold(P.armR); }

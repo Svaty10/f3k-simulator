@@ -103,6 +103,8 @@
   }
 
   // Režimy klapek: speed, cestovní, termika
+  // Síla hodu podle toho, o kolik sekund se spínač pustí mimo ideální okamžik: celé žluté pole (±0,06 s) je běžný hod, střed dokonalý.
+  const throwPower = (late, spin) => { const o = Math.max(0, Math.abs(late) - 0.06), base = late < 0 ? Math.pow(clamp((spin - o) / spin, 0.15, 1), 1.25) : 1 - o * 0.9; return base * (1 + 0.08 * (1 - smooth((Math.abs(late) - 0.015) / 0.045))); };
   const FLAPS = [
     { name: 'Speed', trim: 0.27, cd0: 0.0165, clm: 0.15, max: 0.82 },
     { name: 'Cesta', trim: 0.52, cd0: 0.0185, clm: 0.42, max: 0.98 },
@@ -111,12 +113,14 @@
 
   class Glider {
     constructor(mass) { this.m = mass; this.p = V(); this.v = V(); this.u = V(0, 1, 0); this.f = V(0, 0, -1); this.mode = 'idle'; this.flap = 1; this.CL = 0.5; this.rate = 0; this.speed = 0; this.gust = 0; this.stalled = false; }
-    // heading: skutečný směr výletu, power 0..1.05
+    // heading: skutečný směr výletu, power 0..1.08 (1 = běžný dobrý hod)
     launch(pos, heading, power, air) {
       const w = air.at(pos), U = Math.hypot(w.x, w.z), d = dirOf(heading);
       // Hod napříč větrem: letadlo jde bokem a ztrácí energii.
       const side = U > 0.1 ? Math.abs(d.x * w.z - d.z * w.x) / U : 0;
-      const v0 = 40.7 * power * Math.pow(this.m / 0.24, -0.13) * (1 - 0.2 * side * Math.min(1, U / 8));
+      const head = Math.max(0, -(d.x * w.x + d.z * w.z) - 2);
+      // Naladěno podle skutečných hodů: běžně 63 m, dokonale 70 m. Silnější protivítr ani balast strop už nezvedají.
+      const v0 = power * (42.05 * Math.pow(this.m / 0.24, -0.2) * (1 - 0.2 * side * Math.min(1, U / 8)) - 1.15 * head);
       const e = 0.5;
       this.p = { ...pos }; this.v = V(d.x * Math.cos(e) * v0, Math.sin(e) * v0, d.z * Math.cos(e) * v0);
       const va = add(this.v, w, -1); this.f = norm(va);
@@ -191,5 +195,5 @@
       if (this.mode !== 'fly' || this.t < 6) this.launchHeight = Math.max(this.launchHeight, this.t < 14 && (this.mode !== 'fly' || this.v.y > 0.8) ? this.p.y : 0);
     }
   }
-  root.F3K = { Air, Glider, FLAPS, V, add, mul, len, norm, cross, dot, dirOf, clamp, smooth };
+  root.F3K = { Air, Glider, FLAPS, V, add, mul, len, norm, cross, dot, dirOf, clamp, smooth, throwPower };
 })(typeof window !== 'undefined' ? window : globalThis);
