@@ -14,11 +14,13 @@
   const norm = (a) => { const l = len(a) || 1; return mul(a, 1 / l); };
   const dirOf = (h) => V(Math.sin(h), 0, -Math.cos(h));
 
+  const NEAR = 7, FAR = 17; // kolik stoupáků je blízko a kolik dál
+  const MAXWIND = 8; // víc než 8 m/s nefouká nikdy
   class Air {
     // wind: m/s v 10 m; random: vítr se mění sám; thermals: násobek síly termiky
     constructor({ wind = 3, from = 0, random = false, thermals = 1, rng = Math.random } = {}) {
       this.rng = rng; this.random = random; this.strength = thermals;
-      this.U = this.targetU = wind; this.from = this.targetFrom = from;
+      this.U = this.targetU = clamp(wind, 0, MAXWIND); this.from = this.targetFrom = from;
       this.t = 0; this.nextChange = 15 + rng() * 20; this.list = [];
       this.seed = rng() * 100;
       this.populate(V());
@@ -37,12 +39,13 @@
       const r = this.rng, a = this.from + (r() - 0.5) * 1.8, d = 60 + r() * 35, k = dirOf(a);
       const first = this.makeThermal(c.x + k.x * d, c.z + k.z * d, true); first.birds = true;
       this.list.push(first);
-      while (this.list.length < 7) this.spawn(c, true);
+      while (this.list.length < NEAR + FAR) this.spawn(c, true, this.list.length >= NEAR);
     }
-    spawn(c, mature) {
+    // far: vzdálený prstenec 310 až 950 m, ať je kam letět i daleko od letiště
+    spawn(c, mature, far) {
       const r = this.rng;
       for (let i = 0; i < 12; i++) {
-        const a = r() * 6.283, d = 80 + Math.sqrt(r()) * 230, up = mature ? 0 : Math.min(160, this.U * 25);
+        const a = r() * 6.283, d = far ? Math.sqrt(310 ** 2 + r() * (950 ** 2 - 310 ** 2)) : 80 + Math.sqrt(r()) * 230, up = mature ? 0 : Math.min(160, this.U * 25);
         const k = dirOf(this.from), x = c.x + Math.sin(a) * d + k.x * up, z = c.z + Math.cos(a) * d + k.z * up;
         if (i === 11 || this.list.every((t) => Math.hypot(t.x - x, t.z - z) > 85)) {
           this.list.push(this.makeThermal(x, z, mature)); return;
@@ -54,15 +57,21 @@
       if (this.random && this.t > this.nextChange) {
         const r = this.rng;
         this.nextChange = this.t + 18 + r() * 35;
-        this.targetU = clamp(this.targetU + (r() - 0.5) * 6, 0.3, 11);
+        this.targetU = clamp(this.targetU + (r() - 0.5) * 6, 0.3, MAXWIND);
         this.targetFrom += (r() - 0.5) * 1.3;
       }
       const k = Math.min(1, dt / 6);
       this.U += (this.targetU - this.U) * k; this.from += (this.targetFrom - this.from) * k;
       const w = this.windVec();
       for (const t of this.list) { t.age += dt; t.x += w.x * 0.85 * dt; t.z += w.z * 0.85 * dt; }
-      this.list = this.list.filter((t) => t.age < t.life && Math.hypot(t.x - center.x, t.z - center.z) < 480);
-      while (this.list.length < 7) this.spawn(center, false);
+      const far = (t) => Math.hypot(t.x - center.x, t.z - center.z);
+      this.list = this.list.filter((t) => t.age < t.life && far(t) < 1150);
+      // Kolem letadla je vždy aspoň NEAR stoupáků; když je plno, ustoupí jim ten nejvzdálenější
+      for (let n = this.list.filter((t) => far(t) < 480).length; n < NEAR; n++) {
+        if (this.list.length >= NEAR + FAR) this.list.splice(this.list.reduce((m, t, i, l) => (far(t) > far(l[m]) ? i : m), 0), 1);
+        this.spawn(center, false);
+      }
+      while (this.list.length < NEAR + FAR) this.spawn(center, false, true);
     }
     power(t) { return t.W * smooth(t.age / 35) * smooth((t.life - t.age) / 50); }
     // Stoupák se po větru naklání.
@@ -101,7 +110,7 @@
   ];
 
   class Glider {
-    constructor(mass) { this.m = mass; this.p = V(); this.v = V(); this.u = V(0, 1, 0); this.f = V(0, 0, -1); this.mode = 'idle'; this.flap = 1; this.CL = 0.5; this.rate = 0; this.speed = 0; this.stalled = false; }
+    constructor(mass) { this.m = mass; this.p = V(); this.v = V(); this.u = V(0, 1, 0); this.f = V(0, 0, -1); this.mode = 'idle'; this.flap = 1; this.CL = 0.5; this.rate = 0; this.speed = 0; this.gust = 0; this.stalled = false; }
     // heading: skutečný směr výletu, power 0..1.05
     launch(pos, heading, power, air) {
       const w = air.at(pos), U = Math.hypot(w.x, w.z), d = dirOf(heading);
@@ -113,7 +122,7 @@
       const va = add(this.v, w, -1); this.f = norm(va);
       const right = norm(cross(this.f, V(0, 1, 0))); this.u = cross(right, this.f);
       this.mode = 'zoom'; this.t = 0; this.rate = 0; this.dive = 0; this.stalled = false; this.top = pos.y;
-      this.launchHeight = 0; this.pushed = null; this.speed = len(va);
+      this.launchHeight = 0; this.gust = 0; this.pushed = null; this.speed = len(va);
     }
     push() { if (this.mode === 'zoom' && this.t > 0.6) { this.mode = 'push'; this.pushed = this.speed; } }
     get right() { return cross(this.f, this.u); }
@@ -152,20 +161,23 @@
         rollCmd = clamp(c.roll, -1, 1) * (c.acro ? 3.4 : 2.1) * clamp(sp / 6.5, 0.35, 1.4);
         // Směrovka: stáčí let do strany a přes vzepětí křídla letadlo naklání.
         yaw = clamp(c.yaw || 0, -1, 1); rollCmd += yaw * 0.55 * clamp(sp / 6.5, 0.35, 1.4);
+        // Kraj stoupáku nadzvedne bližší křídlo a letadlo se od něj samo odklání; v rozjetém kruhu už to neruší
+        const R1 = this.right, wl = air.at(add(this.p, R1, -0.5)).y, wr = air.at(add(this.p, R1, 0.5)).y;
+        this.gust = wl - wr; rollCmd += clamp(this.gust * 4, -0.5, 0.5) * (1 - smooth(Math.abs(this.bank) / 0.22));
         if (c.assist) {
           const b = this.bank, over = Math.max(0, Math.abs(b) - 0.7);
           if (!c.acro) rollCmd -= Math.sign(b) * over * 5;
           if (Math.abs(c.roll) < 0.05 && Math.abs(yaw) < 0.05 && Math.abs(b) < 0.17 && cg > 0.6) rollCmd -= b * 0.9;
         }
       }
-      if (c.brake && this.mode === 'fly') CL += 0.15;
+      const bk = this.mode === 'fly' ? clamp(+c.brake || 0, 0, 1) : 0; CL += 0.15 * bk; // brzdy jdou i částečně
       this.CL += (CL - this.CL) * Math.min(1, dt * (this.mode === 'fly' ? 26 : 14));
       CL = this.CL;
       let cd = fl.cd0 * Math.pow(clamp(sp / 7, 0.5, 6), -0.38) + 0.028 * (CL - fl.clm) ** 2 + CL * CL / (Math.PI * AR * 0.88) + 0.0028;
-      const lim = fl.max + (c.brake ? 0.12 : 0);
+      const lim = fl.max + 0.12 * bk;
       this.stalled = this.mode === 'fly' && CL > lim;
       if (this.stalled) { cd += (CL - lim) * 1.5 + 0.05; CL = lim - (CL - lim) * 3.5; rollCmd += Math.sin(this.t * 2.7) * 1.1; }
-      if (c.brake && this.mode === 'fly') cd += 0.13;
+      cd += 0.13 * bk;
       this.rate += (rollCmd - this.rate) * Math.min(1, dt * 20);
       cd += 0.012 * yaw * yaw; this.yaw = yaw;
       const L = q * CL, D = q * cd;

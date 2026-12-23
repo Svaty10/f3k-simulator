@@ -22,9 +22,19 @@ test('kritéria', () => {
   assert.deepEqual(on({ thermal: th, bank: -.5 }), []);
   assert.deepEqual(on({ thermal: th, bank: .5, turned: 7 }), ['posun']);
   assert.deepEqual(on({ h: 5, vy: -6 }), ['padas']);
+  assert.deepEqual(on({ thermal: th, gust: .1 }), ['kridlo', 'levou']);
+  assert.deepEqual(on({ thermal: th, gust: -.1 }), ['levou']);
+  assert.deepEqual(on({ thermal: { ...th, dist: 5 }, tail: .5 }).sort(), ['ocas', 'toc']);
+  assert.deepEqual(on({ thermal: { dist: 120, R: 25, side: 1, power: 2, ahead: .5, bird: true } }), ['kane']);
+  assert.deepEqual(on({ thermal: { dist: 120, R: 25, side: 1, power: 2, ahead: -.9, bird: true } }), []);
+  assert.deepEqual(on({ shift: .6 }), ['vitr']);
 });
 test('trenér nikdy neposílá zpátky', () => { for (const l of globalThis.TRENER.allLines()) assert.ok(!/vrať|domů|zpátky/i.test(l), l); });
 test('neopakuje se každou chvíli', () => {
   const p = new Trener(); let n = 0; for (let i = 0; i < 600; i++) if (p.update(.1, { ...ok, stalled: true })) n++;
   assert.ok(n >= 5 && n <= 9, String(n));
+});
+test('každá hláška je namluvená a žádná nahrávka nepřebývá', () => {
+  globalThis.window = {}; require('../js/hlas.js'); const h = globalThis.window.HLAS; delete globalThis.window;
+  assert.deepEqual(Object.keys(h).sort(), globalThis.TRENER.allLines().sort()); for (const [t, d] of Object.entries(h)) assert.ok(d.length > 4000, t);
 });

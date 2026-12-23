@@ -12,6 +12,18 @@ F3K simulátor na RC letišti Běchovice. Volné lítání s Maatem 4, ty háže
 
   Vysílačka a gamepad fungují v prohlížeči jen přes HTTPS nebo z `localhost`. Pro ně nastav na Synology reverzní proxy: Ovládací panel > Přihlašovací portál > Pokročilé > Reverzní proxy, zdroj HTTPS, cíl `http://localhost:8085`.
 
+## Jak se létá
+
+Výchozí let je jako na soutěži: díváš se očima pilota a máš jen stopky. Vario pravidla F3K na palubě zakazují, výšku hodu se proto dozvíš až po přistání. Stoupák poznáš podle nadzvednutého křídla nebo ocasu, káněte, mraku, rukávu a trenéra. Na trénink zapneš klávesou H nebo v menu vario, výšku a mapku. Kameru přepíná C, tažením myši ji volně otáčíš a dvojklikem vrátíš.
+
+## Vysílačka (Jeti DS-12 a jiné)
+
+1. Na DS-12 otevři Menu > Systém > USB a propoj ji kabelem s počítačem. Ohlásí se jako joystick.
+2. V menu hry klikni na Nastavit vysílačku a pohybuj kniply podle pokynů. Nastavíš i páku brzd, třípolohový přepínač klapek a spínač pro hod, každé z toho jde přeskočit.
+3. Házíš tak, že spínač hodu podržíš a ve žlutém poli pustíš.
+
+Když knipl nejde do plné výchylky, přepni na vysílačce v obrazovce USB (F2, další nastavení) režim joysticku mezi 0 až 100 % a -100 až 100 % a nastav ji ve hře znovu.
+
 ## Automatické aktualizace
 
 Po každé změně v tomhle repozitáři GitHub hru otestuje a vydá nový balíček. Synology si ho stáhne naplánovanou úlohou:
@@ -40,11 +52,18 @@ Cloudflare rovnou dodá HTTPS, takže půjde i vysílačka a gamepad.
 ## Úpravy
 
 - `js/trener.js`: hlášky trenéra a kdy padnou
+- `js/hlas.js`: strojově namluvené hlášky trenéra (Supertonic 3). Když změníš text hlášky, řekne ji systémový hlas, dokud ji znovu nenamluvíš přes `tools/hlasky.js` a `tools/hlas.py`
+- `js/vysilacka.js`: nastavení a čtení vysílačky
 - `js/physics.js`: let, vítr a termika
-- `js/models.js`: letadlo, postavy a krajina
+- `js/models.js`: letadlo, postavy, vysílačka a káně
+- `js/krajina.js`: terén, tráva, stromy, obloha a světlo
+- `js/areal.js`: bouda, kontejner, sítě, Citigo a větrný rukáv
+- `js/podklady.js`: letecký snímek, výškopis a textury v jednom souboru (generuje `tools/podklady.py`)
 - `js/game.js`: ovládání, kamera, zvuk, panel
 - `js/bechovice.js`: okolí letiště z OpenStreetMap (generuje `tools/mapa.js`)
 
 Po každé úpravě spusť `node tools/build.js`, tím se obnoví `dist/index.html`. Testy: `node --test "test/*.test.js"`.
 
-Mapová data © přispěvatelé OpenStreetMap, licence ODbL. Three.js, licence MIT.
+Na slabším počítači přepni v menu Grafiku na Úspornou.
+
+Mapová data © přispěvatelé OpenStreetMap, licence ODbL. Ortofoto a výškopis © ČÚZK, CC BY 4.0, upraveno. Textury a listí z Poly Haven a ambientCG, CC0. Three.js, licence MIT.

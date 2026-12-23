@@ -2,46 +2,56 @@
 (function (root) {
   'use strict';
   const LINES = {
-    padas: ['Padáš! Padáš! Tahej!', 'Zem! Zem! Tahej!'],
-    hrne: ['Hrne ti to letadlo!', 'Hrne ti to! Povol výškovku!', 'Vždyť to hrneš jak pluh! Potlač!'],
-    neotacej: ['Neotáčej se! Leť dál!', 'Kam se otáčíš? Ještě leť!', 'Neotáčej to! Musíš letět tam!'],
-    tam: ['Leť dál! Tam je termika!', 'Musíš tam letět! Tam je termika!', 'Ještě leť! Tam to nese!'],
-    dal: ['Leť dál!', 'Ještě leť! Ještě!', 'Dál! Ještě kousek!'],
-    couvas: ['Couváš! Dej tam speed!', 'Letíš pozpátku, vidíš to?'],
-    nadojeny: ['Máš to nadojený jako kráva!', 'Je to nadojený jako kráva, to nemůže letět!', 'Nadojený jako kráva! Vyndej ten balast!'],
+    padas: ['Padáš! Padáš! Tahej!', 'Zem! Zem! Tahej!', 'Pozor, země! Tahej!', 'Tahej! Jsi u země!'],
+    hrne: ['Hrne ti to letadlo!', 'Hrne ti to! Povol výškovku!', 'Netahej tolik! Potlač!', 'Potlač, ať se to rozletí!', 'Povol to! Vždyť to skoro stojí!', 'Zase ti to hrne! Potlač!'],
+    neotacej: ['Neotáčej se! Leť dál!', 'Kam se otáčíš? Ještě leť!', 'Neotáčej to! Musíš letět tam!', 'Proč se otáčíš? Leť dál!', 'Ještě se neotáčej! Ještě!'],
+    tam: ['Leť dál! Tam je termika!', 'Musíš tam letět! Tam je termika!', 'Ještě leť! Tam to nese!', 'Dál! Tam to stoupá!', 'Rovně! Tam je termika!'],
+    dal: ['Leť dál!', 'Ještě leť! Ještě!', 'Dál! Ještě kousek!', 'Leť dál, máš výšku!', 'Leť! Leť! Leť!', 'Neboj se a leť dál!'],
+    couvas: ['Couváš! Dej tam speed!', 'Letíš pozpátku, vidíš to?', 'Vždyť couváš! Speed!', 'Proti větru musíš na speed!'],
+    nadojeny: ['Máš to nadojený jako kráva!', 'Je to nadojený jako kráva, to nemůže letět!', 'Nadojený jako kráva! Vyndej ten balast!', 'Kolik jsi tam dal balastu? Nadojený jako kráva!'],
     krava: ['Máš to nadojený jako kráva!'],
-    neleti: ['To letadlo vůbec neletí!', 'Máš to nadojený jako kráva!', 'Vždyť to padá jak šutr!', 'To není let, to je zpomalený pád!', 'Vůbec to neletí! Co s tím děláš?'],
-    lamat: ['Nelámej to tolik!', 'Moc náklonu! Srovnej to!'],
-    levou: ['Toč levou! A tady!', 'Levou! Levou! A tady toč!'],
-    pravou: ['Toč pravou! A tady!', 'Pravou! Pravou! A tady toč!'],
-    obracene: ['Na druhou stranu! Toč {s}!', 'Opačně! {S}! Ta druhá!'],
-    posun: ['Kroužíš vedle! Posuň to!', 'Půlka kruhu nese, půlka ne. Posuň to!', 'Vedle! Povol to a posuň ten kruh!'],
-    toc: ['Stoupá ti to! Tak toč!', 'A tady! Toč, dokud to nese!'],
-    klesa: ['Tady to padá, uteč odsud!', 'Co tam děláš? Tam nic není!'],
-    dobre: ['Jo! Tady to je! Takhle to drž.', 'No vidíš, že to jde.', 'Hezky. Nic nedělej a nesahej na to.'],
+    neleti: ['To letadlo vůbec neletí!', 'Vždyť to padá jak šutr!', 'Vůbec to neletí! Co s tím děláš?', 'Tady nic není, leť jinam!', 'Padá ti to! Leť pryč odsud!', 'Co to je? Vždyť to vůbec neletí!'],
+    lamat: ['Nelámej to tolik!', 'Moc náklonu! Srovnej to!', 'Co to lámeš? Srovnej to!', 'Povol ten náklon! Padá ti to!'],
+    levou: ['Toč levou! A tady!', 'Levou! Levou! A tady toč!', 'Doleva! Tam to je!', 'Levou! Toč levou! Teď!'],
+    pravou: ['Toč pravou! A tady!', 'Pravou! Pravou! A tady toč!', 'Doprava! Tam to je!', 'Pravou! Toč pravou! Teď!'],
+    obracene: ['Na druhou stranu! Toč {s}!', 'Opačně! Toč {s}!', 'Točíš na špatnou stranu! Toč {s}!'],
+    posun: ['Kroužíš vedle! Posuň to!', 'Půlka kruhu nese, půlka ne. Posuň to!', 'Jsi na kraji! Posuň ten kruh!', 'Vedle! Posuň ten kruh!', 'Skoro! Ještě to kousek posuň!'],
+    kridlo: ['Zvedá ti to křídlo! Toč {s}!', 'Vidíš to křídlo? Toč {s}!', 'Něco ti zvedlo křídlo! Toč {s}!'],
+    ocas: ['Zvedá ti to ocas! Něco tam je!', 'Vidíš ten ocas? Tam to nese!', 'Cuklo ti to ocasem! Tam to je!'],
+    kane: ['Vidíš to káně? Leť za ním!', 'Támhle krouží káně! Tam to nese!', 'Káně to našlo! Leť k němu!'],
+    vitr: ['Stočil se vítr, někde tu jde termika.', 'Cítíš ten vítr? Něco se utrhlo.'],
+    toc: ['Stoupá ti to! Tak toč!', 'A tady! Toč, dokud to nese!', 'Máš to! Toč! Toč!', 'Toč! Toč! Stoupá to!', 'Nesrovnávej to! Toč dál!'],
+    klesa: ['Tady to padá, uteč odsud!', 'Co tam děláš? Tam nic není!', 'Pryč odsud! Tady to padá!', 'Tady to nenese! Leť jinam!'],
+    dobre: ['Jo! Tady to je! Takhle to drž!', 'No vidíš, že to jde!', 'Hezky. Nic nedělej a nesahej na to.', 'Krásně to stoupá! Drž to tam!', 'Jo! To je ono! Toč dál!', 'Vidíš? A stoupá to!', 'Drž to! Drž to! Nese to!'],
     pretlac: ['Přetlač to! Teď!'],
-    pozdeTlak: ['Zaspals přetlačení. Deset metrů v háji.', 'Pověsils to na ocas!'],
-    hodSuper: ['Ty jo, to byl hod!', 'To letí! To letí!'],
-    hodBrzo: ['Pustils to brzo! To letí na východ!', 'Kam to házíš? Brzo!'],
-    hodPozde: ['Pozdě! Málem jsem to měl v hlavě!', 'Držels to moc dlouho!'],
+    pozdeTlak: ['Pozdě jsi to přetlačil!', 'Zaspals přetlačení. Deset metrů v háji.', 'Kde bylo přetlačení? Vždyť se ti to zastavilo!'],
+    hodSuper: ['Ty jo, to byl hod!', 'To letí! To letí!', 'Pecka! Krásnej hod!', 'Jo! Takhle se hází!'],
+    hodBrzo: ['Pustils to brzo!', 'Kam to házíš? Brzo!', 'Brzo! Drž to o kousek dýl!'],
+    hodPozde: ['Pozdě! Málem jsem to měl v hlavě!', 'Držels to moc dlouho!', 'Pozdě! Pusť to dřív!'],
     hodPoVetru: ['Po větru? Vážně? Hází se proti!', 'Otoč se! Vítr fouká odtamtud!'],
-    hodBokem: ['Házíš to bokem k větru!', 'Trochu víc proti větru, příště!'],
-    chyceno: ['Chyceno! A hned znova!', 'Do ruky! Tak se to dělá!'],
-    pristani: ['Dobrý, je to celý.', 'Přistání. Do ruky by to bylo hezčí.'],
-    daleko: ['Tak hezkou procházku.', 'Vem si svačinu, je to daleko.'],
-    naraz: ['A je to v hlíně. Máš vteřiňák?', 'Tak. A teď budeš lepit.'],
-    strom: ['Strom! Kdo ho tam dal?', 'Je to na stromě. Žebřík nemám.'],
-    rybnik: ['Do rybníka? Vážně? Do rybníka?', 'Litožnice. Plavky máš?'],
-    sit: ['V síti! Od toho tam je!', 'Síť zachránila lidi. Letadlo ne.', 'Ryby se chytaj vedle, v rybníku!'],
-    bouda: ['Do boudy? Tam jsou lidi!', 'Tu boudu jsme stavěli dva roky!'],
-    premet: ['Přemet! Tohle je házedlo, ne akrobat!', 'Hezkej přemet! A teď hledej termiku!', 'Kdo ti dovolil přemet?'],
-    vykrut: ['Výkrut! Ještě že drží křídla!', 'Frajeřina! Za výkrut body nejsou!', 'Zamotal ses?'],
+    hodBokem: ['Házíš to bokem k větru!', 'Příště víc proti větru!'],
+    chyceno: ['Chyceno! A hned znova!', 'Do ruky! Tak se to dělá!', 'Máš ho! Házej znova!', 'Hezky chycený! A znova!'],
+    pristani: ['Dobrý, je to celý.', 'Přistání. Do ruky by to bylo hezčí.', 'Dobrý. Zvedni to a házej znova.'],
+    daleko: ['Tak hezkou procházku.', 'Vem si svačinu, je to daleko.', 'Kam jsi to posadil? To se projdeš.'],
+    naraz: ['A je to v hlíně. Máš vteřiňák?', 'Tak. A teď budeš lepit.', 'No nazdar. Máš náhradní?', 'Vždyť jsem říkal, tahej!'],
+    strom: ['Strom! Kdo ho tam dal?', 'Je to na stromě. Žebřík nemám.', 'Na strom? Vážně? Na strom?'],
+    rybnik: ['Do rybníka? Vážně? Do rybníka?', 'Je to v rybníku. Plavky máš?', 'A je to ve vodě. Umíš plavat?'],
+    sit: ['V síti! Od toho tam je!', 'Tak to skončilo v síti.'],
+    bouda: ['Do boudy? Tam jsou lidi!', 'Tu boudu jsme stavěli dva roky!', 'Bouda! Tu nevidíš?'],
+    citigo: ['Do Citiga? To je moje auto!', 'Ty jsi mi trefil auto!', 'Moje auto! Vidíš to? Moje auto!'],
+    premet: ['Přemet! Hezky! A teď hledej termiku!', 'Kdo ti dovolil přemet?'],
+    vykrut: ['Výkrut! Ještě že drží křídla!', 'Za výkrut body nejsou!', 'Co to bylo? Výkrut?'],
     zada: ['Máš to vzhůru nohama, víš o tom?', 'Letíš na zádech! Otoč to!'],
-    ceka: ['Tak hoď! Na co čekáš?', 'Koukej na rukáv, ukazuje k bublině.'],
+    ceka: ['Tak hoď! Na co čekáš?', 'Koukej na rukáv, než hodíš.', 'Tak házíš, nebo ne?', 'Dělej! Hoď to!'],
+    cas1: ['Minuta! Leť dál!', 'Máš minutu!'],
+    cas2: ['Dvě minuty! Hezky!', 'Máš dvě minuty!'],
+    cas3: ['Tři minuty! Ty jo!', 'Máš tři minuty! Paráda!'],
+    cas: ['Další minuta! Pořád letíš!', 'A další minuta!'],
+    rekord: ['To je tvůj rekord!', 'Nejdelší let! Paráda!'],
   };
-  const COOL = { hrne: 7, neotacej: 13, tam: 15, dal: 18, nadojeny: 22, neleti: 17, krava: 35, levou: 9, pravou: 9, obracene: 8, posun: 14, toc: 10, klesa: 16, dobre: 28, lamat: 9, couvas: 10, padas: 5 };
+  const COOL = { hrne: 7, neotacej: 13, tam: 15, dal: 18, nadojeny: 22, neleti: 17, krava: 35, kridlo: 16, ocas: 20, kane: 26, vitr: 40, levou: 9, pravou: 9, obracene: 8, posun: 14, toc: 10, klesa: 16, dobre: 28, lamat: 9, couvas: 10, padas: 5 };
   // Pořadí = důležitost, číslo = jak dlouho musí stav trvat (s)
-  const ORDER = [['padas', 0.1], ['hrne', 0.7], ['couvas', 2], ['lamat', 1], ['obracene', 1.6], ['posun', 1], ['levou', 0.8], ['pravou', 0.8], ['toc', 1.2], ['neotacej', 1.2], ['tam', 2], ['dal', 3], ['nadojeny', 4], ['neleti', 4], ['klesa', 4], ['krava', 5], ['dobre', 6]];
+  const ORDER = [['padas', 0.1], ['hrne', 0.7], ['couvas', 2], ['lamat', 1], ['obracene', 1.6], ['posun', 1], ['kridlo', 0.35], ['levou', 1.5], ['pravou', 1.5], ['toc', 1.2], ['ocas', 0.3], ['neotacej', 1.2], ['kane', 2], ['tam', 2], ['dal', 3], ['vitr', 2], ['nadojeny', 4], ['neleti', 4], ['klesa', 4], ['krava', 5], ['dobre', 6]];
 
   // s: stav letu; vrací množinu platných výtek
   function judge(s) {
@@ -54,11 +64,14 @@
     if (th && s.h > 6 && th.power > 0.8 && th.dist < th.R * 1.7 && !(s.acro && Math.abs(s.bank) > 1.1)) {
       const turning = Math.abs(s.bank) > 0.25, turn = Math.sign(s.bank);
       const centered = th.dist < th.R * 0.45;
+      // Náznaky z letadla: gust > 0 = zvedá se levé křídlo, tail = jak rychle přibývá stoupání
+      if (!turning && Math.abs(s.gust || 0) > 0.04 && Math.sign(-s.gust) === th.side) c.kridlo = true;
+      if (!turning && (s.tail || 0) > 0.35) c.ocas = true;
       if (!centered) {
         // V rozjetém kruhu je střed střídavě vlevo a vpravo, tam se strana nehlásí.
         if (turning && (s.turned || 0) > 4) c.posun = th.dist > th.R * 0.55;
         else if (turning && turn !== th.side && th.dist > th.R * 0.7) c.obracene = true;
-        else if (!turning) c[th.side < 0 ? 'levou' : 'pravou'] = true;
+        else if (!turning && th.dist < th.R * 1.25) c[th.side < 0 ? 'levou' : 'pravou'] = true; // stranu řekne, až to na letadle může být vidět
       } else if (!turning) c.toc = true;
     }
     // Zpátky trenér nikdy neposílá: dokud je výška, letí se dál. O termice mluví, jen když před letadlem opravdu je.
@@ -67,6 +80,9 @@
       else if (th && th.power > 0.8 && th.ahead > 0.75 && th.dist < 260) c.tam = true;
       else if (s.dist > 45 && s.closing < 0) c.dal = true;
     }
+    // Káně hlásí, jen když je před letadlem; vítr u pilota se stáčí do bubliny
+    c.kane = !!th && !!th.bird && s.h > 8 && th.power > 0.8 && th.ahead > 0.3 && th.dist > th.R * 1.7 && th.dist < 300;
+    c.vitr = (s.shift || 0) > 0.4 && s.h > 8;
     c.nadojeny = s.mass > 0.262 + s.wind * 0.013 && s.vy < -0.35 && s.h > 5;
     c.neleti = s.vy < -0.62 && s.h > 7 && !s.brake && !c.nadojeny;
     // Oblíbená hláška padne i s běžnou vahou, když to mimo stoupák jen klouže dolů
@@ -119,6 +135,9 @@
     }
   }
   // Všechny věty, které může říct (pro namluvení)
-  const allLines = () => [...new Set(Object.values(LINES).flat().flatMap((x) => (/\{s\}/i.test(x) ? ['levou', 'pravou'].map((w) => x.replace('{s}', w).replace('{S}', w[0].toUpperCase() + w.slice(1))) : [x])))];
-  root.TRENER = { allLines, Figures, Trener, judge, LINES };
+  // Čím naléhavější hláška, tím rychleji a výš ji vykřikne
+  const HOT = { padas: 1.35, pretlac: 1.35, hrne: 1.25, naraz: 1.2, obracene: 1.25, levou: 1.25, pravou: 1.25, kridlo: 1.25, toc: 1.22, ocas: 1.22, hodSuper: 1.2, chyceno: 1.2, rekord: 1.2, cas: 1.18, cas1: 1.18, cas2: 1.18, cas3: 1.25, premet: 1.2, vykrut: 1.2, citigo: 1.2, bouda: 1.2 };
+  const variants = (x) => (/\{s\}/i.test(x) ? ['levou', 'pravou'].map((w) => x.replace('{s}', w).replace('{S}', w[0].toUpperCase() + w.slice(1))) : [x]);
+  const allLines = () => [...new Set(Object.values(LINES).flat().flatMap(variants))];
+  root.TRENER = { allLines, variants, HOT, Figures, Trener, judge, LINES };
 })(typeof window !== 'undefined' ? window : globalThis);

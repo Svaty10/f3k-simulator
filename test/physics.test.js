@@ -81,7 +81,7 @@ test('letadlo neplave: po krátkém ťuknutí se hned uklidní', () => {
 test('dobrý hod s 240 g při 3 m/s dá kolem 60 m, dokonalý kolem 70 m', () => { const a = toss(.24, 3).h, b = toss(.24, 3, 0, 1.12).h; assert.ok(a > 58 && a < 62.5, String(a)); assert.ok(b > 68 && b < 72, String(b)); });
 test('náhodný vítr se mění a drží meze, termika se doplňuje', () => {
   const air = new Air({ wind: 4, random: true, rng: rngOf(3) }); let lo = 99, hi = 0;
-  for (let i = 0; i < 6000; i++) { air.update(.1, V()); lo = Math.min(lo, air.U); hi = Math.max(hi, air.U); assert.equal(air.list.length, 7); }
+  for (let i = 0; i < 6000; i++) { air.update(.1, V()); lo = Math.min(lo, air.U); hi = Math.max(hi, air.U); assert.equal(air.list.length, 24); }
   assert.ok(hi - lo > 2 && lo >= 0 && hi <= 11, `${lo} ${hi}`);
 });
 test('divoké řízení nevyrobí NaN', () => {
@@ -98,4 +98,23 @@ test('ťuknutí do výškovky letadlo jen popostrčí, držené potlačení ho p
   };
   const tap = run(0.25), held = run(4);
   assert.ok(tap.vy > -2.5, 'ťuknutí ' + tap.vy); assert.ok(held.vy < -6 && held.v > 12, 'držení ' + JSON.stringify(held));
+});
+test('termika je i daleko od letiště a letadlo ji má kolem sebe i po přeletu', () => {
+  const near = (a, c, d) => a.list.filter((t) => Math.hypot(t.x - c.x, t.z - c.z) < d).length;
+  for (let k = 1; k <= 20; k++) {
+    const air = new Air({ wind: 3, rng: rngOf(k * 91) }); assert.ok(near(air, V(), 100) >= 1); assert.ok(near(air, V(), 480) >= 7);
+    assert.ok(air.list.filter((t) => Math.hypot(t.x, t.z) > 500).length >= 6);
+    const c = V(); for (let i = 0; i < 1800; i++) { c.x += 0.8; air.update(.1, c); assert.ok(near(air, c, 480) >= 6, String(near(air, c, 480))); assert.equal(air.list.length, 24); }
+  }
+});
+test('stoupák nadzvedne bližší křídlo a letadlo odkloní', () => {
+  for (const side of [-1, 1]) {
+    const air = new Air({ wind: 0 }), g = new Glider(0.24);
+    air.list = [{ x: side * 22, z: 0, life: 400, age: 150, W: 2.5, R: 28, birds: false, spin: 1, id: 0 }];
+    g.p = V(0, 60, 25); g.v = V(0, 0, -7); g.u = V(0, 1, 0); g.f = V(0, 0, -1); g.mode = 'fly'; g.t = 5;
+    let bank = 0, gust = 0;
+    for (let i = 0; i < 240 * 4; i++) { g.step(1 / 240, { roll: 0, pitch: 0, yaw: 0, assist: true }, air); if (Math.abs(g.bank) > Math.abs(bank)) bank = g.bank; if (Math.abs(g.gust) > Math.abs(gust)) gust = g.gust; }
+    assert.ok(gust * -side > 0.05, `gust ${gust}`); // stoupák vlevo zvedá levé křídlo
+    assert.ok(bank * -side > 0.05 && Math.abs(bank) < 0.35, `náklon ${bank}`);
+  }
 });
