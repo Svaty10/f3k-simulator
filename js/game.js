@@ -227,6 +227,7 @@ KRAJINA.load().then(function () {
     const dx = to.x - COACH.x, dz = to.z - COACH.z, L = Math.hypot(dx, dz); if (L > 2.5) coachWalk = 1; if (L < 0.15) coachWalk = 0;
     if (coachWalk) { const s = Math.min(L, dt * (L > 8 ? 5.5 : 2.6)); const q = V(COACH.x + dx / L * s, 0, COACH.z + dz / L * s); if (L > 25 || W.canWalk(COACH, q)) { COACH.x = q.x; COACH.z = q.z; } else coachWalk = 0; coachDir = Math.atan2(dx, -dz); }
   }
+  const END_AT = ['citigo', 'vrak', 'dum'];
   function release() {
     const late = st - SPIN, power = F3K.throwPower(late, SPIN);
     const h = aim + clamp(-late * 2.4, -0.6, 0.6); // brzy = doprava, pozdě = doleva
@@ -239,9 +240,9 @@ KRAJINA.load().then(function () {
   function finish(kind) {
     const d = Math.hypot(g.p.x - pos.x, g.p.z - pos.z), on = W.onField(g.p.x, g.p.z); downKind = kind; running = false; afoot = armed = false; setState('down');
     // Náraz do země, stromu nebo boudy letadlo rozbije, síť jen v rychlosti
-    broken = kind === 'crash' || ((kind === 'tree' || kind === 'build' || kind === 'citigo' || kind === 'vrak') && g.speed > 4.5) || (kind === 'net' && g.speed > 9);
+    broken = kind === 'crash' || ((kind === 'tree' || kind === 'build' || kind === 'citigo' || kind === 'vrak' || kind === 'dum') && g.speed > 4.5) || ((kind === 'net' || kind === 'plot') && g.speed > 9);
     if (broken) { setPlane(); wreck.burst(plane.position, plane.quaternion, g.v, kind === 'crash' ? 0.35 : -0.12, W.h); [190, 120, 260, 80].forEach((q, i) => setTimeout(() => blip(q, 0.12, 'sawtooth', 0.22), i * 55)); }
-    const END = { catch: ['Do ruky!', 'chyceno'], tree: ['Na stromě', 'strom'], crash: ['Rozbitý!', 'naraz'], water: ['V rybníku', 'rybnik'], net: ['V síti', 'sit'], build: ['V boudě', 'bouda'], vrak: ['Mezi vraky', 'naraz'], citigo: ['V Citigu', 'citigo'] };
+    const END = { catch: ['Do ruky!', 'chyceno'], tree: ['Na stromě', 'strom'], crash: ['Rozbitý!', 'naraz'], water: ['V rybníku', 'rybnik'], net: ['V síti', 'sit'], build: ['V boudě', 'bouda'], vrak: ['Mezi vraky', 'naraz'], dum: ['V domku', 'naraz'], plot: ['V plotě', 'naraz'], citigo: ['V Citigu', 'citigo'] };
     const [title, line0] = END[kind] || (on ? ['Přistání', d > 60 ? 'daleko' : 'pristani'] : ['V poli', 'daleko']);
     if (kind === 'catch') { best.catches++; blip(900, 0.12, 'square', 0.12); } else if (kind !== 'land') blip(110, 0.4, 'square', 0.3);
     const rec = [];
@@ -285,8 +286,8 @@ KRAJINA.load().then(function () {
       if (g.mode === 'fly' && g.t > 3) { const k = fig.update(1 / 240, g.f, g.u, g.rate); if (k) { if (k in figs) figs[k]++; if (!talking) say(k); } }
       const p = g.p, min = Math.floor(flight / 60); flight += 1 / 240; if (Math.floor(flight / 60) > min && g.mode === 'fly') { const k = min === 0 ? 'cas1' : min === 1 ? 'cas2' : min === 2 ? 'cas3' : 'cas'; say(k); } if (p.y - base > maxH) maxH = p.y - base;
       if (p.y < gy(p) + 0.07) return finish(W.inWater(p.x, p.z) ? 'water' : g.v.y < -3.2 || g.speed > 12 ? 'crash' : 'land');
-      if (g.t > 1 && W.hitNet(was, p)) return finish('net');
-      const hit = g.t > 1 && W.hitBuild(p); if (hit) return finish(hit === 'citigo' || hit === 'vrak' ? hit : 'build');
+      const net = g.t > 1 && W.hitNet(was, p); if (net) return finish(net === 'plot' ? 'plot' : 'net');
+      const hit = g.t > 1 && W.hitBuild(p); if (hit) return finish(END_AT.includes(hit) ? hit : 'build');
       if (g.t > 1 && W.treeAt(p)) return finish('tree');
       if (g.mode === 'fly' && g.t > 5 && p.y - gy(pos) < 2.5 && g.speed < 11 && Math.hypot(p.x - pos.x, p.z - pos.z) < 1.5) return finish('catch');
     }
@@ -411,8 +412,9 @@ KRAJINA.load().then(function () {
     orbR.crossVectors(orbUp, d).normalize(); const turn = (v) => v.sub(c).applyAxisAngle(orbR, el - to).applyAxisAngle(orbUp, orb.yaw).add(c); if (head) turn(look); else { turn(want); turn(look); if (onFoot) look.lerp(c, 0.5); }
     return true;
   }
+  let downCam = null;
   function camera(dt) {
-    const want = new T.Vector3(), look = new T.Vector3(), p = plane.position, y0 = gy(pos), ease = (r) => (camSnap ? 1 : 1 - Math.exp(-dt * r)); let fov = 55, k = ease(5);
+    const want = new T.Vector3(), look = new T.Vector3(), p = plane.position, y0 = gy(pos), ease = (r) => (camSnap ? 1 : 1 - Math.exp(-dt * r)); let fov = 55, k = ease(5); if (state !== 'down' || afoot) downCam = null;
     if (state === 'menu') { const m = menuSpot(6, innerWidth > 1000 ? -0.5 : 0.7); want.set(MENU.x, 1.62, MENU.z); look.set(m.x, innerWidth > 1000 ? 1.2 : -0.4, m.z); fov = 50; k = 1; }
     else if (state === 'aim' || state === 'spin' || state === 'fetch' || afoot) { if (state === 'aim' || afoot) camHead = aim; const d = dirOf(camHead); want.set(pos.x - d.x * 5.6 - d.z * 0.5, y0 + 2.7, pos.z - d.z * 5.6 + d.x * 0.5); look.set(pos.x + d.x * 5, y0 + 1.9, pos.z + d.z * 5); }
     else if (state === 'air' && (camMode === 2 || g.mode !== 'fly')) { // výlet a pohled od pilota: stojíme na zemi
@@ -423,7 +425,9 @@ KRAJINA.load().then(function () {
       if (camSnap || (g.u.y > 0.15 && Math.hypot(g.f.x, g.f.z) > 0.5)) camHead += d * ease(5);
       const q = dirOf(camHead), far = camMode === 1, D = cfg.camDist * (far ? 3.4 : 1), up = (cfg.camUp + (far ? 3 : 0)) / 57.3, B = D * Math.cos(up), H = D * Math.sin(up);
       want.set(p.x - q.x * B, p.y + H, p.z - q.z * B); look.set(p.x + q.x * 3, p.y + 0.3 - H * 0.12, p.z + q.z * 3); fov = cfg.camFov; k = ease(16);
-    } else { want.copy(camPos); if (camPos.distanceTo(p) > 12) want.set(p.x + 4, gy(p) + 2.6, p.z + 6); if (downKind === 'catch') { const y = -pilot.root.rotation.y + 0.5, d = dirOf(y); want.set(pos.x + d.x * 3.6, y0 + 2, pos.z + d.z * 3.6); } const w0 = gy(want); want.y = Math.max(w0 + 1.7, Math.min(want.y, downKind === 'tree' ? p.y + 6 : w0 + 4)); look.copy(p); fov = 50; k = ease(3); }
+    } else { // po přistání stojí kamera na místě; natočení myší se počítá od něj, jinak by se každý snímek přičítalo znovu
+      if (!downCam) { downCam = camPos.clone(); orb.yaw = orb.pitch = 0; }
+      want.copy(downCam); if (downCam.distanceTo(p) > 12) want.set(p.x + 4, gy(p) + 2.6, p.z + 6); if (downKind === 'catch') { const y = -pilot.root.rotation.y + 0.5, d = dirOf(y); want.set(pos.x + d.x * 3.6, y0 + 2, pos.z + d.z * 3.6); } const w0 = gy(want); want.y = Math.max(w0 + 1.7, Math.min(want.y, downKind === 'tree' ? p.y + 6 : w0 + 4)); look.copy(p); fov = 50; k = ease(3); }
     const free = orbit(want, look, dt); if (free) k = Math.max(k, ease(18));
     if (state === 'air' && camPos.distanceTo(want) > 60) { camPos.copy(want); camLook.copy(look); }
     camPos.lerp(want, k); camLook.lerp(look, ease(16)); camPos.y = Math.max(camPos.y, gy(camPos) + 0.45); cam.position.copy(camPos); cam.lookAt(camLook);

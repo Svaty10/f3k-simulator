@@ -5383,7 +5383,7 @@ window.PODKLADY = {
     { const N = high ? 5200 : 1400, g = new T.BufferGeometry(), p = [], u = [], n = [], ix = []; for (let i = 0; i < 3; i++) { const a = i * 1.047, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5, b = i * 4; p.push(-x, 0, -z, x, 0, z, x, 0.62, z, -x, 0.62, -z); u.push(0, 0, 1, 0, 1, 1, 0, 1); for (let k = 0; k < 4; k++) n.push(0, 1, 0); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); }
       g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setIndex(ix);
       const cut = cutout('trs'), tt = tex(canvas(512, 256, (q) => { q.drawImage(cut, 210, 0, 300, 100, 0, 20, 512, 236); })), o = new T.InstancedMesh(g, swayMat({ map: tt, alphaTest: 0.3 }, 0.12), N), fl = new T.InstancedMesh(new T.IcosahedronGeometry(0.03, 0), mat(0xffffff), N); let k = 0, f = 0;
-      for (let i = 0; i < 90000 && k < N; i++) { const x = (rnd() - 0.5) * 380, z = (rnd() - 0.5) * 390, d = roadD(x, z), md = mound(x, z); if (W.onField(x, z) || d < 3.6 || (d > 9 && md < 0.3) || heap(x, z) > 0.05 || (z > -141 && z < -92 && x > 3 + (z + 160) * 0.35 && x < 90) || W.inWater(x, z)) continue; const s = 0.45 + rnd() * 0.75, y = H(x, z) - 0.03; m4.compose(v1.set(x, y, z), qu.setFromEuler(e.set(0, rnd() * 6, 0)), v2.set(s, s * (0.8 + rnd() * 0.6), s)); o.setMatrixAt(k, m4); o.setColorAt(k++, c.setHSL(0.17 + rnd() * 0.07, 0.3, 0.55 + rnd() * 0.25).multiplyScalar(2));
+      for (let i = 0; i < 90000 && k < N; i++) { const x = (rnd() - 0.5) * 380, z = (rnd() - 0.5) * 390, d = roadD(x, z), md = mound(x, z); if (W.onField(x, z) || d < 3.6 || (d > 9 && md < 0.3) || heap(x, z) > 0.05 || (z > -141 && z < -78 && x > 3 + (z + 160) * 0.35 && x < (z < -92 ? 90 : 38)) || W.inWater(x, z)) continue; const s = 0.45 + rnd() * 0.75, y = H(x, z) - 0.03; m4.compose(v1.set(x, y, z), qu.setFromEuler(e.set(0, rnd() * 6, 0)), v2.set(s, s * (0.8 + rnd() * 0.6), s)); o.setMatrixAt(k, m4); o.setColorAt(k++, c.setHSL(0.17 + rnd() * 0.07, 0.3, 0.55 + rnd() * 0.25).multiplyScalar(2));
         if (rnd() < 0.22) { fl.setMatrixAt(f, m4.compose(v1.set(x + 0.1, y + 0.36 * s, z), qu, v2.set(1, 0.6, 1))); fl.setColorAt(f++, c.setHex([0xd8261c, 0xf4f1e6, 0xf2c924, 0x6a7fd6][(rnd() * 4) | 0])); } }
       o.count = k; fl.count = f; o.frustumCulled = fl.frustumCulled = false; o.receiveShadow = true; scene.add(o, fl); }
 
@@ -5579,7 +5579,7 @@ window.PODKLADY = {
 
 </script>
 <script>
-// Skládka u cesty a dvůr plný vraků jihovýchodně od letiště. Polohy, natočení a barvy jsou opsané z ortofota ČÚZK.
+// Skládka u cesty, dvůr plný vraků jihovýchodně od letiště a osada za polem. Polohy, natočení a barvy jsou opsané z ortofota ČÚZK.
 (function () {
   'use strict';
   const T = THREE, A = {}, rand = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -5646,6 +5646,37 @@ window.PODKLADY = {
     spread(32, -133.7, 5, 4.5, 150, SOIL, 0.08, 0.38); spread(74, -140, 8, 6, 220, SOIL, 0.08, 0.4); spread(51.5, -142, 6, 4, 140, SOIL, 0.08, 0.35); spread(82.5, -129, 5, 4.5, 110, SOIL, 0.08, 0.35);
     spread(26, -138.5, 5, 4, 70, SAND, 0.05, 0.16); spread(79, -115, 7, 11, 130, SAND, 0.05, 0.18);
 
+    // ---------- Osada u cesty jižně od pole ---------- domky, zahrady a bazén podle ortofota
+    // Domek se sedlovou střechou; hřeben míří podél místní osy z, střecha smí mít víc barevných pruhů
+    const homes = [], home = (x, z, w, d, h, roof, wall, deg = 0) => { const a = deg * Math.PI / 180, rise = Math.min(1.6, w * 0.2), e = 0.3, n = roof.length; place(x, z, a, 0);
+      box(w, h + 0.4, d, wall, 'plain', 0, h / 2 - 0.2, 0); put(side([[-w / 2, h], [0, h + rise], [w / 2, h]], d), wall, 'plain');
+      const t = Math.atan2(rise, w / 2), L = w / 2 + e, at = (s, u) => [s * u * Math.cos(t), h + rise + 0.06 - u * Math.sin(t)];
+      for (const s of [-1, 1]) { const c = s < 0 ? roof.slice(0, Math.ceil(n / 2)).reverse() : roof.slice(n >> 1); c.forEach((q, i) => { const [X, Y] = at(s, (i + 0.5) * L / c.length); box(L / c.length + 0.02, 0.09, d + 2 * e, q, 'rust', X, Y, 0, 0, 0, -s * t); }); }
+      for (const s of [-1, 1]) { for (let u = -d / 2 + 1.2; u < d / 2 - 0.8; u += 2.4) { box(0.05, 0.95, 1.05, 0xe9e7df, 'plain', s * w / 2, h * 0.58, u); box(0.07, 0.8, 0.9, GL, 'plain', s * w / 2, h * 0.58, u); } box(0.95, Math.min(2, h - 0.15), 0.06, 0x5c4a3a, 'plain', w * 0.18, Math.min(2, h - 0.15) / 2, s * d / 2); if (w > 4.5) { box(1, 0.8, 0.06, GL, 'plain', -w * 0.22, h * 0.58, s * d / 2); } }
+      homes.push({ x, z, c: Math.cos(a), s: Math.sin(a), l: w / 2, w: d / 2, h: h + rise }); };
+    home(95.5, 307.8, 8.5, 11, 2.7, [0x8f9698, 0x6d5a52, 0x6d5a52, 0x9a4238], 0xd9cfb8, -3); home(15.6, 305.6, 8, 8.4, 2.8, [0x4d5054, 0x5c6064], 0xcfc7b4, -3); home(35.8, 303.4, 3.4, 7.8, 2.4, [0xd3d8da, 0xe0e3e4], 0xc9bfa6, 90); home(42.3, 284, 4, 4.8, 2.3, [0x4b525a, 0x565d65], 0xb59a74, -4); home(48.1, 284, 5.3, 5.3, 2.4, [0x8a7566, 0x9a4238], 0xcdbb98, -4); home(56.5, 281.4, 3.3, 8, 2.3, [0xa9b8bc, 0xb6c2c5], 0xa98f6c, 86);
+    home(86.7, 282, 1.6, 1.6, 2, [0xb04a38, 0xa04232], 0x8d6f4e); home(115, 311.9, 2.2, 5.3, 2.1, [0x9c3f36, 0x8f3a32], 0x9a7d5a, 87); home(70, 312, 2.4, 3, 2.1, [0x8b8178, 0x7d746c], 0xa98f6c); home(20.6, 315.4, 2.2, 2, 2, [0x9c3f36, 0x9c3f36], 0x8d6f4e);
+    place(35.1, 283.3, 1.48, 0); K.karavan(WH, 5.8); homes.push({ x: 35.1, z: 283.3, c: Math.cos(1.48), s: Math.sin(1.48), l: 3, w: 1.1, h: 2.4 });
+    place(54.3, 290.8, 0, 0); put(new T.CylinderGeometry(2, 2, 0.95, 28, 1, true), 0x3b7fc0, 'plain', 0, 0.47, 0); put(new T.CylinderGeometry(1.94, 1.94, 0.02, 28), 0x4fb4e0, 'plain', 0, 0.8, 0); put(new T.TorusGeometry(2, 0.05, 6, 28).rotateX(Math.PI / 2), 0xe6ebee, 'plain', 0, 0.95, 0); homes.push({ x: 54.3, z: 290.8, c: 1, s: 0, l: 1.9, w: 1.9, h: 0.95 });
+    for (const [x, z, R] of [[100.7, 305.8, 0.75], [103.1, 305, 0.95]]) { place(x, z, 0, 0); put(new T.CylinderGeometry(R, R, 1.3, 18), 0xe4e6e2, 'plain', 0, 0.65, 0); homes.push({ x, z, c: 1, s: 0, l: R, w: R, h: 1.3 }); }
+    for (const [x, z, L] of [[45.2, 302.6, 4.4], [71.6, 302.6, 6]]) { place(x, z, 0, 0); box(L, 0.06, 1.5, 0x1b2430, 'plain', 0, 0.75, 0, 0.45, 0, 0); for (const s of [-1, 0, 1]) { box(0.06, 0.95, 0.06, 0x8d9194, 'plain', s * (L / 2 - 0.2), 0.5, -0.45); box(0.06, 0.4, 0.06, 0x8d9194, 'plain', s * (L / 2 - 0.2), 0.2, 0.5); } } // solární panely
+    place(63.2, 304.5, 0, 0); put(side([[-1.3, 0], [-1.3, 1.4], [0, 2], [1.3, 1.4], [1.3, 0]], 1.8), 0xa9c9bf, 'plain'); homes.push({ x: 63.2, z: 304.5, c: 1, s: 0, l: 1.3, w: 0.9, h: 2 }); // skleník
+    for (const [x, z, w, d] of [[31, 295, 3, 1.6], [27.5, 295, 2.4, 1.6], [76.5, 313, 4, 3], [74, 282.5, 4, 2.4], [32.5, 313.5, 1.6, 2.4], [42, 313.5, 2, 3.6]]) { place(x, z, 0, 0); box(w, 0.14, d, 0x5a4634, 'plain', 0, 0.05, 0); for (let i = 0; i < w * d * 3; i++) { const s = r(0.12, 0.3); put(chunk[i % 3].clone().scale(s, s, s), pick([0x4f7a35, 0x5f8a3c, 0x3f6a30]), 'plain', r(-w / 2, w / 2) * 0.9, 0.18, r(-d / 2, d / 2) * 0.9); } } // záhony
+
+    // ---------- Ploty ---------- drátěné panely jsou poloprůhledné, plný plot je z plechu
+    const wire = { p: [], n: [], c: [], u: [] }, segs = [];
+    const fence = (pts, h, color, solid = false) => { for (let k = 0; k < pts.length - 1; k++) { const [ax, az] = pts[k], [bx, bz] = pts[k + 1], D = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(D / 2.5)), a = Math.atan2(bz - az, bx - ax);
+      for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (i < n || k === pts.length - 2) { place(x, z, a, 0); box(0.07, h + 0.35, 0.07, color, 'plain', 0, h / 2 - 0.1, 0); } if (i === n) break;
+        const X = ax + (bx - ax) * (i + 1) / n, Z = az + (bz - az) * (i + 1) / n, y = H(x, z), Y = H(X, Z), b = solid ? buf.plain : wire, nx = -Math.sin(a), nz = Math.cos(a), w = D / n; col.set(color);
+        const quad = (y0, y1, to) => { for (const [e, t] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { to.p.push(e ? X : x, (e ? Y : y) + (t ? y1 : y0), e ? Z : z); to.n.push(nx, 0, nz); to.c.push(col.r, col.g, col.b); to.u.push(e * w / 0.5, t * h / 0.5); } };
+        quad(-0.1, h, b); if (!solid) for (const t of [0.12, h]) quad(t - 0.05, t, buf.plain); segs.push([x, z, X, Z, (y + Y) / 2, h]); } } };
+    const gate = (x, z, X, Z, w, h, color) => { for (const [px, pz, qx, qz] of [[x, z, X, Z], [X, Z, x, z]]) { const a = Math.atan2(qz - pz, qx - px) + (px === x ? 1 : -1) * 1.75; fence([[px, pz], [px + Math.cos(a) * w, pz + Math.sin(a) * w]], h, color); } }; // otevřená křídla brány
+    const GREEN = 0x1f7a3d, DARK = 0x24503a;
+    fence([[22.1, -112.2], [22.8, -110], [28.8, -93.5], [31, -91.5], [62, -90.5], [93, -94], [94, -108], [90.5, -128], [86, -141], [78, -151], [62, -150], [44, -149], [30, -146], [15.5, -144.5], [14.6, -141], [17, -128], [20, -118.7]], 2, GREEN); gate(22.1, -112.2, 20, -118.7, 3.2, 2, GREEN);
+    fence([[16.5, 297.4], [13, 297.4], [13, 279], [45.5, 278.8], [88, 278.6], [89, 294]], 1.6, DARK); fence([[20.5, 297.4], [46.8, 296.8], [45.5, 278.8]], 1.6, DARK); fence([[46.8, 294.4], [74, 294.2]], 1.8, DARK, true); fence([[78, 294.2], [89, 294]], 1.6, DARK);
+    fence([[58, 300.9], [72, 300.3], [104, 299.8]], 1.8, DARK, true); fence([[108, 299.7], [134, 299.2]], 1.8, DARK, true); fence([[134, 299.2], [134.6, 304.5]], 1.8, DARK);
+    fence([[-29, 303], [7.5, 301.8], [9.5, 301.7]], 1.6, DARK); fence([[-34, 303.2], [-34, 319.5], [7.5, 318], [20, 317.2], [58, 316.6], [80, 315], [120, 314]], 1.6, DARK); fence([[7.5, 301.8], [7.5, 318]], 1.6, DARK); fence([[24, 301.3], [40, 301.2], [53.5, 301]], 1.6, DARK); fence([[43.4, 301.2], [43.3, 316.8]], 1.4, DARK); fence([[57.8, 300.9], [57.8, 316.6]], 1.6, DARK);
+
     // Vybledlý lak: jemná špína, měkké mapy rzi s oprýskaným okrajem a stékance
     const u0 = (a) => Math.sin(a * 7) * 0.6;
     const tex = KRAJINA.texOf(KRAJINA.canvas(512, 512, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512); const wrap = (f) => { for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { g.save(); g.translate(dx, dy); f(); g.restore(); } };
@@ -5655,9 +5686,16 @@ window.PODKLADY = {
         wrap(() => { for (const [a, b, q, o, run] of bits) { g.fillStyle = `rgba(${c},${o})`; g.beginPath(); g.ellipse(a, b, q * 1.5, q, u0(a), 0, 7); g.fill(); if (run) { const l = g.createLinearGradient(0, b, 0, b + run); l.addColorStop(0, `rgba(${c},.35)`); l.addColorStop(1, `rgba(${c},0)`); g.fillStyle = l; g.fillRect(a, b, 2.5, run); } } }); } }), true, true);
     for (const [k, m] of [['rust', new T.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.75, side: T.DoubleSide, envMapIntensity: 0.6 })], ['plain', new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide, envMapIntensity: 0.6 })]]) { const b = buf[k], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; scene.add(o); }
 
+    { const mesh = KRAJINA.texOf(KRAJINA.canvas(128, 128, (g) => { g.clearRect(0, 0, 128, 128); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#fff'; for (let i = 0; i < 128; i += 16) g.fillRect(i, 0, 3, 128); for (let i = 0; i < 128; i += 43) g.fillRect(0, i, 128, 4); }), true, true), g = new T.BufferGeometry(); for (const [k, a, n] of [['position', wire.p, 3], ['normal', wire.n, 3], ['color', wire.c, 3], ['uv', wire.u, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n));
+      const o = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, map: mesh, transparent: true, depthWrite: false, roughness: 0.7, side: T.DoubleSide })); o.receiveShadow = true; scene.add(o); }
+
+    // Ploty: přes drát se neprojde ani neproletí, chůze posílá výšku 0
+    const net = W.hitNet, turn = (ax, az, bx, bz, x, z) => (bx - ax) * (z - az) - (bz - az) * (x - ax);
+    W.hitNet = (p, q) => net(p, q) || (segs.some(([a, b, c, d, y, h]) => { if (Math.max(a, c) < Math.min(p.x, q.x) || Math.min(a, c) > Math.max(p.x, q.x) || Math.max(b, d) < Math.min(p.z, q.z) || Math.min(b, d) > Math.max(p.z, q.z) || (p.y !== 0 && Math.min(p.y, q.y) - y > h)) return false;
+      return turn(a, b, c, d, p.x, p.z) * turn(a, b, c, d, q.x, q.z) < 0 && turn(p.x, p.z, q.x, q.z, a, b) * turn(p.x, p.z, q.x, q.z, c, d) < 0; }) ? 'plot' : false);
     // Do vraků se naráží pěšky i s letadlem
-    const was = W.hitBuild; W.hitBuild = (p) => { const hit = was(p); if (hit || p.x < 135 || p.x > 245 || p.z < 170 || p.z > 252) return hit; const y = p.y === 0.5 ? 0.5 : p.y - H(p.x, p.z); // chůze posílá výšku 0,5 m nad zemí
-      return blocks.some((b) => { const dx = p.x - b.x, dz = p.z - b.z; return y < b.h && Math.abs(dx * b.c + dz * b.s) < b.l && Math.abs(-dx * b.s + dz * b.c) < b.w; }) ? 'vrak' : null; };
+    const was = W.hitBuild; W.hitBuild = (p) => { const hit = was(p); const yard = p.x > 135 && p.x < 245 && p.z > 170 && p.z < 252; if (hit || !(yard || (p.x > 0 && p.x < 125 && p.z > 275 && p.z < 320))) return hit; const y = p.y === 0.5 ? 0.5 : p.y - H(p.x, p.z); // chůze posílá výšku 0,5 m nad zemí
+      return (yard ? blocks : homes).some((b) => { const dx = p.x - b.x, dz = p.z - b.z; return y < b.h && Math.abs(dx * b.c + dz * b.s) < b.l && Math.abs(-dx * b.s + dz * b.c) < b.w; }) ? (yard ? 'vrak' : 'dum') : null; };
     A.count = YARD.length;
   };
   window.SKLADKA = A;
@@ -6144,6 +6182,7 @@ KRAJINA.load().then(function () {
     const dx = to.x - COACH.x, dz = to.z - COACH.z, L = Math.hypot(dx, dz); if (L > 2.5) coachWalk = 1; if (L < 0.15) coachWalk = 0;
     if (coachWalk) { const s = Math.min(L, dt * (L > 8 ? 5.5 : 2.6)); const q = V(COACH.x + dx / L * s, 0, COACH.z + dz / L * s); if (L > 25 || W.canWalk(COACH, q)) { COACH.x = q.x; COACH.z = q.z; } else coachWalk = 0; coachDir = Math.atan2(dx, -dz); }
   }
+  const END_AT = ['citigo', 'vrak', 'dum'];
   function release() {
     const late = st - SPIN, power = F3K.throwPower(late, SPIN);
     const h = aim + clamp(-late * 2.4, -0.6, 0.6); // brzy = doprava, pozdě = doleva
@@ -6156,9 +6195,9 @@ KRAJINA.load().then(function () {
   function finish(kind) {
     const d = Math.hypot(g.p.x - pos.x, g.p.z - pos.z), on = W.onField(g.p.x, g.p.z); downKind = kind; running = false; afoot = armed = false; setState('down');
     // Náraz do země, stromu nebo boudy letadlo rozbije, síť jen v rychlosti
-    broken = kind === 'crash' || ((kind === 'tree' || kind === 'build' || kind === 'citigo' || kind === 'vrak') && g.speed > 4.5) || (kind === 'net' && g.speed > 9);
+    broken = kind === 'crash' || ((kind === 'tree' || kind === 'build' || kind === 'citigo' || kind === 'vrak' || kind === 'dum') && g.speed > 4.5) || ((kind === 'net' || kind === 'plot') && g.speed > 9);
     if (broken) { setPlane(); wreck.burst(plane.position, plane.quaternion, g.v, kind === 'crash' ? 0.35 : -0.12, W.h); [190, 120, 260, 80].forEach((q, i) => setTimeout(() => blip(q, 0.12, 'sawtooth', 0.22), i * 55)); }
-    const END = { catch: ['Do ruky!', 'chyceno'], tree: ['Na stromě', 'strom'], crash: ['Rozbitý!', 'naraz'], water: ['V rybníku', 'rybnik'], net: ['V síti', 'sit'], build: ['V boudě', 'bouda'], vrak: ['Mezi vraky', 'naraz'], citigo: ['V Citigu', 'citigo'] };
+    const END = { catch: ['Do ruky!', 'chyceno'], tree: ['Na stromě', 'strom'], crash: ['Rozbitý!', 'naraz'], water: ['V rybníku', 'rybnik'], net: ['V síti', 'sit'], build: ['V boudě', 'bouda'], vrak: ['Mezi vraky', 'naraz'], dum: ['V domku', 'naraz'], plot: ['V plotě', 'naraz'], citigo: ['V Citigu', 'citigo'] };
     const [title, line0] = END[kind] || (on ? ['Přistání', d > 60 ? 'daleko' : 'pristani'] : ['V poli', 'daleko']);
     if (kind === 'catch') { best.catches++; blip(900, 0.12, 'square', 0.12); } else if (kind !== 'land') blip(110, 0.4, 'square', 0.3);
     const rec = [];
@@ -6202,8 +6241,8 @@ KRAJINA.load().then(function () {
       if (g.mode === 'fly' && g.t > 3) { const k = fig.update(1 / 240, g.f, g.u, g.rate); if (k) { if (k in figs) figs[k]++; if (!talking) say(k); } }
       const p = g.p, min = Math.floor(flight / 60); flight += 1 / 240; if (Math.floor(flight / 60) > min && g.mode === 'fly') { const k = min === 0 ? 'cas1' : min === 1 ? 'cas2' : min === 2 ? 'cas3' : 'cas'; say(k); } if (p.y - base > maxH) maxH = p.y - base;
       if (p.y < gy(p) + 0.07) return finish(W.inWater(p.x, p.z) ? 'water' : g.v.y < -3.2 || g.speed > 12 ? 'crash' : 'land');
-      if (g.t > 1 && W.hitNet(was, p)) return finish('net');
-      const hit = g.t > 1 && W.hitBuild(p); if (hit) return finish(hit === 'citigo' || hit === 'vrak' ? hit : 'build');
+      const net = g.t > 1 && W.hitNet(was, p); if (net) return finish(net === 'plot' ? 'plot' : 'net');
+      const hit = g.t > 1 && W.hitBuild(p); if (hit) return finish(END_AT.includes(hit) ? hit : 'build');
       if (g.t > 1 && W.treeAt(p)) return finish('tree');
       if (g.mode === 'fly' && g.t > 5 && p.y - gy(pos) < 2.5 && g.speed < 11 && Math.hypot(p.x - pos.x, p.z - pos.z) < 1.5) return finish('catch');
     }
@@ -6328,8 +6367,9 @@ KRAJINA.load().then(function () {
     orbR.crossVectors(orbUp, d).normalize(); const turn = (v) => v.sub(c).applyAxisAngle(orbR, el - to).applyAxisAngle(orbUp, orb.yaw).add(c); if (head) turn(look); else { turn(want); turn(look); if (onFoot) look.lerp(c, 0.5); }
     return true;
   }
+  let downCam = null;
   function camera(dt) {
-    const want = new T.Vector3(), look = new T.Vector3(), p = plane.position, y0 = gy(pos), ease = (r) => (camSnap ? 1 : 1 - Math.exp(-dt * r)); let fov = 55, k = ease(5);
+    const want = new T.Vector3(), look = new T.Vector3(), p = plane.position, y0 = gy(pos), ease = (r) => (camSnap ? 1 : 1 - Math.exp(-dt * r)); let fov = 55, k = ease(5); if (state !== 'down' || afoot) downCam = null;
     if (state === 'menu') { const m = menuSpot(6, innerWidth > 1000 ? -0.5 : 0.7); want.set(MENU.x, 1.62, MENU.z); look.set(m.x, innerWidth > 1000 ? 1.2 : -0.4, m.z); fov = 50; k = 1; }
     else if (state === 'aim' || state === 'spin' || state === 'fetch' || afoot) { if (state === 'aim' || afoot) camHead = aim; const d = dirOf(camHead); want.set(pos.x - d.x * 5.6 - d.z * 0.5, y0 + 2.7, pos.z - d.z * 5.6 + d.x * 0.5); look.set(pos.x + d.x * 5, y0 + 1.9, pos.z + d.z * 5); }
     else if (state === 'air' && (camMode === 2 || g.mode !== 'fly')) { // výlet a pohled od pilota: stojíme na zemi
@@ -6340,7 +6380,9 @@ KRAJINA.load().then(function () {
       if (camSnap || (g.u.y > 0.15 && Math.hypot(g.f.x, g.f.z) > 0.5)) camHead += d * ease(5);
       const q = dirOf(camHead), far = camMode === 1, D = cfg.camDist * (far ? 3.4 : 1), up = (cfg.camUp + (far ? 3 : 0)) / 57.3, B = D * Math.cos(up), H = D * Math.sin(up);
       want.set(p.x - q.x * B, p.y + H, p.z - q.z * B); look.set(p.x + q.x * 3, p.y + 0.3 - H * 0.12, p.z + q.z * 3); fov = cfg.camFov; k = ease(16);
-    } else { want.copy(camPos); if (camPos.distanceTo(p) > 12) want.set(p.x + 4, gy(p) + 2.6, p.z + 6); if (downKind === 'catch') { const y = -pilot.root.rotation.y + 0.5, d = dirOf(y); want.set(pos.x + d.x * 3.6, y0 + 2, pos.z + d.z * 3.6); } const w0 = gy(want); want.y = Math.max(w0 + 1.7, Math.min(want.y, downKind === 'tree' ? p.y + 6 : w0 + 4)); look.copy(p); fov = 50; k = ease(3); }
+    } else { // po přistání stojí kamera na místě; natočení myší se počítá od něj, jinak by se každý snímek přičítalo znovu
+      if (!downCam) { downCam = camPos.clone(); orb.yaw = orb.pitch = 0; }
+      want.copy(downCam); if (downCam.distanceTo(p) > 12) want.set(p.x + 4, gy(p) + 2.6, p.z + 6); if (downKind === 'catch') { const y = -pilot.root.rotation.y + 0.5, d = dirOf(y); want.set(pos.x + d.x * 3.6, y0 + 2, pos.z + d.z * 3.6); } const w0 = gy(want); want.y = Math.max(w0 + 1.7, Math.min(want.y, downKind === 'tree' ? p.y + 6 : w0 + 4)); look.copy(p); fov = 50; k = ease(3); }
     const free = orbit(want, look, dt); if (free) k = Math.max(k, ease(18));
     if (state === 'air' && camPos.distanceTo(want) > 60) { camPos.copy(want); camLook.copy(look); }
     camPos.lerp(want, k); camLook.lerp(look, ease(16)); camPos.y = Math.max(camPos.y, gy(camPos) + 0.45); cam.position.copy(camPos); cam.lookAt(camLook);

@@ -58,7 +58,7 @@ Cloudflare rovnou dodá HTTPS, takže půjde i vysílačka a gamepad.
 - `js/models.js`: letadlo, postavy, vysílačka a káně
 - `js/krajina.js`: terén, tráva, stromy, obloha a světlo
 - `js/areal.js`: bouda, kontejner, sítě, Citigo a větrný rukáv
-- `js/skladka.js`: skládka u cesty a dvůr s vraky podle ortofota
+- `js/skladka.js`: skládka u cesty, dvůr s vraky, osada a ploty podle ortofota
 - `js/podklady.js`: letecký snímek, výškopis a textury v jednom souboru (generuje `tools/podklady.py`)
 - `js/game.js`: ovládání, kamera, zvuk, panel
 - `js/bechovice.js`: okolí letiště z OpenStreetMap (generuje `tools/mapa.js`)
